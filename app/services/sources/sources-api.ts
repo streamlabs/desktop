@@ -67,6 +67,7 @@ export interface ISourceApi extends ISource {
   hasProps(): boolean;
   setName(newName: string): void;
   refresh(): void;
+  restartDevice(): void;
 }
 
 export interface ISourcesServiceApi {
