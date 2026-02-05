@@ -6,6 +6,10 @@ import { ModalLayout } from '../shared/ModalLayout';
 import Display from '../shared/Display';
 import { assertIsDefined } from '../../util/properties-type-guards';
 import { useSubscription } from '../hooks/useSubscription';
+import { $t } from 'services/i18n';
+import { byOS, OS } from '../../util/operating-systems';
+import { isGHubWebcam, openInGHub } from '../../util/ghub';
+import { Button } from 'antd';
 
 export default function SourceProperties() {
   const {
@@ -51,6 +55,14 @@ export default function SourceProperties() {
     ]);
   }
 
+  const videoDevice =
+    source &&
+    byOS({
+      [OS.Windows]: source.type === 'dshow_input' && source.getSettings().video_device_id,
+      [OS.Mac]: source.type === 'macos_avcapture' && source.getSettings().device,
+    });
+  const isSupportedWebcam = isGHubWebcam(videoDevice);
+
   // make the URL field debounced for the browser_source
   const extraProps: IObsFormProps['extraProps'] = {};
   if (source && source.type === 'browser_source') {
@@ -68,6 +80,14 @@ export default function SourceProperties() {
         extraProps={extraProps}
         layout="horizontal"
       />
+      {isSupportedWebcam && (
+        <Button
+          onClick={() => openInGHub(videoDevice, () => source?.restartDevice())}
+          style={{ marginLeft: 184 }}
+        >
+          {$t('Configure device on G HUB')}
+        </Button>
+      )}
     </ModalLayout>
   );
 }

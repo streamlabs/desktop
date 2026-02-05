@@ -292,6 +292,21 @@ export class Source implements ISourceApi {
   }
 
   /**
+   * Restarts a webcam so it picks up settings changed outside of Desktop
+   * (e.g. in Logitech G HUB). Works only for dshow_input.
+   */
+  @ExecuteInWorkerProcess()
+  restartDevice() {
+    const obsInput = this.getObsInput();
+    const activate = obsInput.properties.get('activate') as obs.IButtonProperty | undefined;
+    if (!activate) return;
+
+    // The button toggles the device, so pressing it twice restarts it
+    activate.buttonClicked(obsInput);
+    activate.buttonClicked(obsInput);
+  }
+
+  /**
    * Used for browser source interaction
    * @param pos the cursor position in source space
    */

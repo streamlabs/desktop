@@ -1,3 +1,4 @@
+import { Button } from 'antd';
 import cx from 'classnames';
 import { useVuex } from 'components-react/hooks';
 import { Services } from 'components-react/service-provider';
@@ -7,6 +8,7 @@ import Form from 'components-react/shared/inputs/Form';
 import React, { useEffect, useRef, useState } from 'react';
 import { Volmeter2d } from 'services/audio/volmeter-2d';
 import { $t } from 'services/i18n';
+import { isGHubWebcam, openInGHub } from 'util/ghub';
 import { ERenderingMode } from '../../../../obs-api';
 import styles from './Common.m.less';
 import { Header } from './Onboarding';
@@ -14,7 +16,13 @@ import { Header } from './Onboarding';
 export function Devices() {
   const { DefaultHardwareService } = Services;
 
-  const { videoDevices, audioDevices, selectedAudioDevice, selectedVideoDevice } = useVuex(() => ({
+  const {
+    videoDevices,
+    audioDevices,
+    selectedAudioDevice,
+    selectedVideoDevice,
+    selectedVideoSource,
+  } = useVuex(() => ({
     videoDevices: DefaultHardwareService.videoDevices.map(device => ({
       label: device.description,
       value: device.id,
@@ -25,6 +33,7 @@ export function Devices() {
     })),
     selectedVideoDevice: DefaultHardwareService.state.defaultVideoDevice,
     selectedAudioDevice: DefaultHardwareService.state.defaultAudioDevice,
+    selectedVideoSource: DefaultHardwareService.selectedVideoSource,
   }));
 
   // Set up temporary sources
@@ -61,14 +70,24 @@ export function Devices() {
               options={videoDevices}
               value={selectedVideoDevice}
               onChange={setDevice('video')}
-              style={{ width: 200 }}
+              style={{ width: 200, marginBottom: 0 }}
             />
+            {selectedVideoDevice && selectedVideoSource && isGHubWebcam(selectedVideoDevice) && (
+              <Button
+                onClick={() =>
+                  openInGHub(selectedVideoDevice, () => selectedVideoSource.restartDevice())
+                }
+                style={{ marginTop: 8 }}
+              >
+                {$t('Configure device on G HUB')}
+              </Button>
+            )}
             <ListInput
               label={$t('Microphone')}
               options={audioDevices}
               value={selectedAudioDevice}
               onChange={setDevice('audio')}
-              style={{ width: 200 }}
+              style={{ width: 200, marginTop: 24 }}
             />
           </Form>
         </div>
