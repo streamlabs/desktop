@@ -19,6 +19,7 @@ import AutomationsEmptyState from './AutomationsEmptyState';
 import AutomationTemplates from './AutomationTemplates';
 import { AutomationsAnalytics } from './automations-analytics';
 import {
+  buildSceneSourceNames,
   conditionLabel,
   conditionGame,
   summarizeActions,
@@ -37,12 +38,13 @@ export default function EditAutomations() {
     SourcesService,
     DismissablesService,
   } = Services;
-  const { automations, loaded, error, scenes, sources } = useVuex(() => ({
+  const { automations, loaded, error, scenes, sources, sceneSourceNames } = useVuex(() => ({
     automations: AutomationsService.state.automations,
     loaded: AutomationsService.state.loaded,
     error: AutomationsService.state.error,
     scenes: ScenesService.views.scenes.map(s => ({ id: s.id, name: s.name })),
     sources: SourcesService.views.sources.map(s => ({ id: s.sourceId, name: s.name })),
+    sceneSourceNames: buildSceneSourceNames(ScenesService.views.scenes),
   }));
   const { isInstalled: isAgentInstalled, isEnabled: isAgentEnabled } = useAgentAppInstalled();
   const { toggles, setFeature } = useVisionFeatureToggles((feature, checked) => {
@@ -297,6 +299,7 @@ export default function EditAutomations() {
                 issues={validateAutomation(automation, {
                   scenes,
                   sources,
+                  sceneSourceNames,
                   agentAppReady: isAgentInstalled && isAgentEnabled,
                 })}
                 simulating={simulatingId === automation.id}
