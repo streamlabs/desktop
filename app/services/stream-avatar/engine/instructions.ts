@@ -10,6 +10,7 @@ export function interpolateInstruction(instruction: string, state: GameState): s
   const values: Record<string, string | number> = {
     elimination_count: state.eliminations,
     players_remaining: state.playersRemaining,
+    wanted_level: state.wantedLevel ?? 0,
   };
   if (state.alert) {
     Object.assign(values, {

@@ -11,7 +11,8 @@ const onEvent = (event: string) => ({ state }: { state: GameState }): boolean =>
   state.pendingEvents.has(event);
 
 const lowHealth = ({ state }: { state: GameState }): boolean => {
-  const { health = 0 } = state;
+  const { health = 0, maxHealth = 0 } = state;
+  if (maxHealth > 0) return health > 0 && health / maxHealth < 0.5;
   return health > 0 && health < 50;
 };
 
@@ -360,6 +361,7 @@ export type ConditionPropsMap = {
 
   // Valorant
   'valorant.round_started': undefined;
+  'valorant.round_ended': undefined;
   'valorant.low_health': undefined;
   'valorant.victory': undefined;
   'valorant.player_eliminated': undefined;
@@ -369,6 +371,7 @@ export type ConditionPropsMap = {
 
   // Counter-Strike 2
   'counter_strike_2.round_started': undefined;
+  'counter_strike_2.round_ended': undefined;
   'counter_strike_2.first_half': undefined;
   'counter_strike_2.second_half': undefined;
   'counter_strike_2.round_won': undefined;
@@ -453,6 +456,10 @@ export type ConditionPropsMap = {
   'battlefield_6.defeat': undefined;
   'battlefield_6.elimination': undefined;
   'battlefield_6.player_eliminated': undefined;
+  'battlefield_6.revive': undefined;
+  'battlefield_6.assist': undefined;
+  'battlefield_6.capturing_objective': undefined;
+  'battlefield_6.captured_objective': undefined;
 
   // Dead by Daylight
   'dead_by_daylight.game_start': undefined;
@@ -462,6 +469,11 @@ export type ConditionPropsMap = {
   'dead_by_daylight.elimination': undefined;
   'dead_by_daylight.hooked_survivor': undefined;
   'dead_by_daylight.escaped': undefined;
+  'dead_by_daylight.hit': undefined;
+  'dead_by_daylight.captured': undefined;
+  'dead_by_daylight.hook_rescue': undefined;
+  'dead_by_daylight.repairs': undefined;
+  'dead_by_daylight.cleansing': undefined;
 
   // Deadlock
   'deadlock.game_start': undefined;
@@ -470,6 +482,7 @@ export type ConditionPropsMap = {
   'deadlock.defeat': undefined;
   'deadlock.elimination': undefined;
   'deadlock.player_eliminated': undefined;
+  'deadlock.assist': undefined;
 
   // Dota 2
   'dota_2.game_start': undefined;
@@ -480,6 +493,9 @@ export type ConditionPropsMap = {
   'dota_2.player_eliminated': undefined;
   'dota_2.tower_destroyed': undefined;
   'dota_2.glyph_used': undefined;
+  'dota_2.assist': undefined;
+  'dota_2.ranged_barracks_destroyed': undefined;
+  'dota_2.melee_barracks_destroyed': undefined;
 
   // League of Legends
   'league_of_legends.game_start': undefined;
@@ -492,6 +508,10 @@ export type ConditionPropsMap = {
   'league_of_legends.objective_enemy': undefined;
   'league_of_legends.enemy_turret_destroyed': undefined;
   'league_of_legends.ally_turret_destroyed': undefined;
+  'league_of_legends.objective_spawned': undefined;
+  'league_of_legends.assist': undefined;
+  'league_of_legends.enemy_inhibitor_destroyed': undefined;
+  'league_of_legends.ally_inhibitor_destroyed': undefined;
 
   // Marvel Rivals
   'marvel_rivals.game_end': undefined;
@@ -499,10 +519,19 @@ export type ConditionPropsMap = {
   'marvel_rivals.defeat': undefined;
   'marvel_rivals.elimination': undefined;
   'marvel_rivals.player_eliminated': undefined;
+  'marvel_rivals.low_health': undefined;
+  'marvel_rivals.ko_kill': undefined;
+  'marvel_rivals.double_kill': undefined;
+  'marvel_rivals.triple_kill': undefined;
+  'marvel_rivals.quad_kill': undefined;
+  'marvel_rivals.penta_kill': undefined;
+  'marvel_rivals.hexa_kill': undefined;
+  'marvel_rivals.unstoppable_kill': undefined;
 
   // Overwatch 2
   'overwatch_2.round_start': undefined;
   'overwatch_2.round_end': undefined;
+  'overwatch_2.low_health': undefined;
   'overwatch_2.victory': undefined;
   'overwatch_2.defeat': undefined;
   'overwatch_2.elimination': undefined;
@@ -512,6 +541,7 @@ export type ConditionPropsMap = {
   'rainbow_six_siege.round_start': undefined;
   'rainbow_six_siege.action_phase': undefined;
   'rainbow_six_siege.round_end': undefined;
+  'rainbow_six_siege.low_health': undefined;
   'rainbow_six_siege.victory': undefined;
   'rainbow_six_siege.defeat': undefined;
   'rainbow_six_siege.elimination': undefined;
@@ -821,6 +851,11 @@ export type ConditionPropsMap = {
 
   // Stream events: TreatStream
   'treatstream.treat': {};
+
+  // GTA VI
+  'gta_6.wanted_level': { wanted_level?: [number, number] };
+  'gta_6.player_eliminated': undefined;
+  'gta_6.chase_evaded': undefined;
 };
 
 export type ConditionType = keyof ConditionPropsMap;
@@ -878,6 +913,7 @@ const perGameConditions = () =>
 
     // Valorant
     'valorant.round_started': { label: $t('Round Started'), evaluate: onEvent('round_start') },
+    'valorant.round_ended': { label: $t('Round Ended'), evaluate: onEvent('round_end') },
     'valorant.low_health': { label: $t('Low Health'), evaluate: lowHealth },
     'valorant.victory': { label: $t('Victory'), evaluate: onEvent('victory') },
     'valorant.defeat': { label: $t('Defeat'), evaluate: onEvent('defeat') },
@@ -890,6 +926,7 @@ const perGameConditions = () =>
       label: $t('Round Started'),
       evaluate: onEvent('round_start'),
     },
+    'counter_strike_2.round_ended': { label: $t('Round Ended'), evaluate: onEvent('round_end') },
     'counter_strike_2.low_health': { label: $t('Low Health'), evaluate: lowHealth },
     'counter_strike_2.victory': { label: $t('Victory'), evaluate: onEvent('victory') },
     'counter_strike_2.defeat': { label: $t('Defeat'), evaluate: onEvent('defeat') },
@@ -1040,6 +1077,16 @@ const perGameConditions = () =>
       label: $t('Player Eliminated'),
       evaluate: onEvent('death'),
     },
+    'battlefield_6.revive': { label: $t('Squad Revive'), evaluate: onEvent('revive') },
+    'battlefield_6.assist': { label: $t('Damage Assist'), evaluate: onEvent('assist') },
+    'battlefield_6.capturing_objective': {
+      label: $t('Capturing Objective'),
+      evaluate: onEvent('capturing_objective'),
+    },
+    'battlefield_6.captured_objective': {
+      label: $t('Objective Captured'),
+      evaluate: onEvent('captured_objective'),
+    },
 
     // Dead by Daylight
     'dead_by_daylight.game_start': { label: $t('Match Started'), evaluate: onEvent('game_start') },
@@ -1058,6 +1105,14 @@ const perGameConditions = () =>
       evaluate: onEvent('hooked_survivor'),
     },
     'dead_by_daylight.escaped': { label: $t('Survivor Escaped'), evaluate: onEvent('escaped') },
+    'dead_by_daylight.hit': { label: $t('Survivor Hit'), evaluate: onEvent('hit') },
+    'dead_by_daylight.captured': {
+      label: $t('Picked Up by Killer'),
+      evaluate: onEvent('captured'),
+    },
+    'dead_by_daylight.hook_rescue': { label: $t('Hook Rescue'), evaluate: onEvent('hook_rescue') },
+    'dead_by_daylight.repairs': { label: $t('Repairing Generator'), evaluate: onEvent('repairs') },
+    'dead_by_daylight.cleansing': { label: $t('Cleansing Totem'), evaluate: onEvent('cleansing') },
 
     // Deadlock
     'deadlock.game_start': { label: $t('Game Started'), evaluate: onEvent('game_start') },
@@ -1066,6 +1121,7 @@ const perGameConditions = () =>
     'deadlock.defeat': { label: $t('Defeat'), evaluate: onEvent('defeat') },
     'deadlock.elimination': { label: $t('Enemy Eliminated'), evaluate: onEvent('elimination') },
     'deadlock.player_eliminated': { label: $t('Player Eliminated'), evaluate: onEvent('death') },
+    'deadlock.assist': { label: $t('Kill Assist'), evaluate: onEvent('assist') },
 
     // Dota 2
     'dota_2.game_start': { label: $t('Game Started'), evaluate: onEvent('game_start') },
@@ -1081,6 +1137,15 @@ const perGameConditions = () =>
     'dota_2.glyph_used': {
       label: $t('Glyph of Fortification Used'),
       evaluate: onEvent('glyph_used'),
+    },
+    'dota_2.assist': { label: $t('Assist'), evaluate: onEvent('assist') },
+    'dota_2.ranged_barracks_destroyed': {
+      label: $t('Ranged Barracks Destroyed'),
+      evaluate: onEvent('ranged_barracks_destroyed'),
+    },
+    'dota_2.melee_barracks_destroyed': {
+      label: $t('Melee Barracks Destroyed'),
+      evaluate: onEvent('melee_barracks_destroyed'),
     },
 
     // League of Legends
@@ -1109,6 +1174,19 @@ const perGameConditions = () =>
       label: $t('Ally Turret Destroyed'),
       evaluate: onEvent('ally_turret_destroyed'),
     },
+    'league_of_legends.objective_spawned': {
+      label: $t('Objective Spawned'),
+      evaluate: onEvent('objective_spawned'),
+    },
+    'league_of_legends.assist': { label: $t('Assist'), evaluate: onEvent('assist') },
+    'league_of_legends.enemy_inhibitor_destroyed': {
+      label: $t('Enemy Inhibitor Destroyed'),
+      evaluate: onEvent('enemy_inhibitor_destroyed'),
+    },
+    'league_of_legends.ally_inhibitor_destroyed': {
+      label: $t('Ally Inhibitor Destroyed'),
+      evaluate: onEvent('ally_inhibitor_destroyed'),
+    },
 
     // Marvel Rivals
     'marvel_rivals.game_end': { label: $t('Match Ended'), evaluate: onEvent('game_end') },
@@ -1119,10 +1197,22 @@ const perGameConditions = () =>
       label: $t('Player Eliminated'),
       evaluate: onEvent('death'),
     },
+    'marvel_rivals.low_health': { label: $t('Low Health'), evaluate: lowHealth },
+    'marvel_rivals.ko_kill': { label: $t('KO'), evaluate: onEvent('ko_kill') },
+    'marvel_rivals.double_kill': { label: $t('Double Kill'), evaluate: onEvent('double_kill') },
+    'marvel_rivals.triple_kill': { label: $t('Triple Kill'), evaluate: onEvent('triple_kill') },
+    'marvel_rivals.quad_kill': { label: $t('Quad Kill'), evaluate: onEvent('quad_kill') },
+    'marvel_rivals.penta_kill': { label: $t('Penta Kill'), evaluate: onEvent('penta_kill') },
+    'marvel_rivals.hexa_kill': { label: $t('Hexa Kill'), evaluate: onEvent('hexa_kill') },
+    'marvel_rivals.unstoppable_kill': {
+      label: $t('Unstoppable'),
+      evaluate: onEvent('unstoppable_kill'),
+    },
 
     // Overwatch 2
     'overwatch_2.round_start': { label: $t('Round Started'), evaluate: onEvent('round_start') },
     'overwatch_2.round_end': { label: $t('Round Ended'), evaluate: onEvent('round_end') },
+    'overwatch_2.low_health': { label: $t('Low Health'), evaluate: lowHealth },
     'overwatch_2.victory': { label: $t('Victory'), evaluate: onEvent('victory') },
     'overwatch_2.defeat': { label: $t('Defeat'), evaluate: onEvent('defeat') },
     'overwatch_2.elimination': { label: $t('Elimination'), evaluate: onEvent('elimination') },
@@ -1138,6 +1228,7 @@ const perGameConditions = () =>
       evaluate: onEvent('action_phase'),
     },
     'rainbow_six_siege.round_end': { label: $t('Round Ended'), evaluate: onEvent('round_end') },
+    'rainbow_six_siege.low_health': { label: $t('Low Health'), evaluate: lowHealth },
     'rainbow_six_siege.victory': { label: $t('Round Won'), evaluate: onEvent('victory') },
     'rainbow_six_siege.defeat': { label: $t('Round Lost'), evaluate: onEvent('defeat') },
     'rainbow_six_siege.elimination': {
@@ -1854,6 +1945,27 @@ const perGameConditions = () =>
 
     // Stream events: TreatStream
     'treatstream.treat': { label: $t('Treat'), evaluate: onAlert('treatstream.treat') },
+
+    // GTA VI
+    'gta_6.wanted_level': {
+      label: $t('Wanted Level'),
+      properties: {
+        wanted_level: new Properties.SliderRange({
+          label: $t('# of Stars'),
+          min: 1,
+          max: 5,
+          default: [3, 3],
+          step: 1,
+        }),
+      },
+      evaluate: ({ state, props }: EvalArgs<{ wanted_level?: [number, number] }>) => {
+        const [min, max] = props?.wanted_level ?? [3, 3];
+        const { wantedLevel = 0 } = state;
+        return onEvent('wanted_level')({ state }) && wantedLevel >= min && wantedLevel <= max;
+      },
+    },
+    'gta_6.player_eliminated': { label: $t('Wasted / Busted'), evaluate: onEvent('death') },
+    'gta_6.chase_evaded': { label: $t('Chase Evaded'), evaluate: onEvent('chase_evaded') },
   } as const);
 
 export const Conditions = () =>
@@ -1917,6 +2029,7 @@ export const GAME_NAMES: Record<string, string> = {
   nba_2k27: 'NBA 2K27',
   path_of_exile_2: 'Path of Exile 2',
   wardogs: 'Wardogs',
+  gta_6: 'GTA VI',
 };
 
 // Non-game trigger sources (stream events), in picker order; intentionally not part of
