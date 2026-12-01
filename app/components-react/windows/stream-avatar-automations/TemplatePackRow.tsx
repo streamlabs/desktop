@@ -78,18 +78,20 @@ export default function TemplatePackRow({ title, children }: Props) {
             <button
               type="button"
               className={cx(styles.arrow, styles.arrowLeft)}
+              aria-label={$t('Scroll left')}
               onClick={() => scroll(-1)}
             >
-              <i className="icon-down" />
+              <i className="icon-down" aria-hidden="true" />
             </button>
           )}
           {canScroll.right && (
             <button
               type="button"
               className={cx(styles.arrow, styles.arrowRight)}
+              aria-label={$t('Scroll right')}
               onClick={() => scroll(1)}
             >
-              <i className="icon-down" />
+              <i className="icon-down" aria-hidden="true" />
             </button>
           )}
         </div>
