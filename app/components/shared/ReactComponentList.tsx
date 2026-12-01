@@ -319,6 +319,38 @@ export class SharedComponentsLibrary extends ReactComponent {}
 
 @Component({
   props: {
+    name: { default: 'AlertBox' },
+    wrapperStyles: { default: () => ({ height: '100%' }) },
+  },
+})
+export class AlertBox extends ReactComponent {}
+
+@Component({
+  props: {
+    name: { default: 'MediaShare' },
+    wrapperStyles: { default: () => ({ height: '100%' }) },
+  },
+})
+export class MediaShare extends ReactComponent {}
+
+@Component({
+  props: {
+    name: { default: 'Poll' },
+    wrapperStyles: { default: () => ({ height: '100%' }) },
+  },
+})
+export class Poll extends ReactComponent {}
+
+@Component({
+  props: {
+    name: { default: 'ChatHighlight' },
+    wrapperStyles: { default: () => ({ height: '100%' }) },
+  },
+})
+export class ChatHighlight extends ReactComponent {}
+
+@Component({
+  props: {
     name: { default: 'FFZSettings' },
     wrapperStyles: { default: () => ({ height: '100%' }) },
   },

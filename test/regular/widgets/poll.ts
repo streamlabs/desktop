@@ -41,6 +41,7 @@ test('Poll settings window layout', async t => {
   t.true(await isTextDisplayed('Font Settings'));
   t.true(await isTextDisplayed('Bar Settings'));
   t.true(await isTextDisplayed('Source'));
+  t.true(await isDisplayed('button=Widget Editor'));
 
   // tab: Manage Poll
   await waitForLabel('Show Closed Poll');
@@ -143,21 +144,23 @@ test('Poll custom code and custom fields tabs', async t => {
   t.teardown(() => restoreServerSettings(PATH, user.apiToken, initialData.settings));
   const enabled = !before.custom_enabled;
 
-  // Poll supports custom code and custom fields (collapsible sections of the widget layout)
-  await clickText('Custom Code');
+  // Poll supports custom code, so there is a code tab
+  t.true(await isDisplayed('button=Widget Editor'));
+  await clickButton('HTML CSS');
   await waitForText('Enable Custom Code');
 
   await toggleNearText('Enable Custom Code');
   await waitForServerSettings(PATH, user.apiToken, s => !!s.custom_enabled === enabled);
 
-  // the code editor can be opened only while custom code is enabled
   if (enabled) {
-    await t.context.app.client.waitUntil(async () => isDisplayed('button=Edit Custom Code'), {
+    // with custom code enabled the editor tabs are shown, Poll also has custom fields
+    await t.context.app.client.waitUntil(async () => isDisplayed('button=Custom Fields'), {
       timeout: 20000,
-      timeoutMsg: 'Edit Custom Code button is not shown',
+      timeoutMsg: 'Custom Fields tab is not shown',
     });
-  } else {
-    t.false(await isDisplayed('button=Edit Custom Code'));
+    t.true(await isDisplayed('button=HTML'));
+    t.true(await isDisplayed('button=CSS'));
+    t.true(await isDisplayed('button=JS'));
   }
 
   await closeWidgetWindow();

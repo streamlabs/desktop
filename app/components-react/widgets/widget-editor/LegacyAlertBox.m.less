@@ -1,0 +1,146 @@
+@import '../../../styles/index.less';
+
+// Port of the scoped styles of components/widgets/AlertBox.vue
+
+.left-accordion__button {
+  .padding();
+  .weight(@medium);
+
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  align-items: center;
+
+  i {
+    font-size: 12px;
+    .margin-right();
+  }
+
+  &:hover {
+    cursor: pointer;
+  }
+}
+
+.left-accordion__button.alert-button {
+  padding: 7.5px;
+}
+
+.left-accordion__button.active {
+  background-color: var(--section);
+}
+
+.add-alert-button {
+  width: 100%;
+}
+
+.add-alert-dropdown {
+  .padding();
+
+  position: absolute;
+  left: 0;
+  top: 50px;
+  background-color: var(--background);
+  z-index: @z-raised;
+  box-shadow: 0 2px var(--shadow);
+  width: 100%;
+
+  :global(.button) {
+    display: block;
+    width: 100%;
+    line-height: 12px;
+    margin-bottom: 4px;
+  }
+}
+
+.left-accordion__title {
+  width: 100px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-left: 4px;
+}
+
+.left-accordion__input {
+  position: absolute;
+  top: 10px;
+  right: 8px;
+}
+
+.leftbar {
+  display: flex;
+  flex-direction: column;
+}
+
+.variation-tile {
+  .radius();
+
+  width: 90%;
+  margin: 8px auto;
+  box-shadow: 0 2px var(--shadow);
+  border: 1px solid var(--border);
+  background-color: var(--section-alt);
+  height: 100px;
+  position: relative;
+  .padding();
+
+  img,
+  video {
+    height: 60px;
+    margin: 0 auto;
+    display: block;
+  }
+
+  &:hover {
+    cursor: pointer;
+  }
+}
+
+.variation-tile.active {
+  border: 1px solid var(--teal);
+
+  .variation-tile__image-box {
+    border: 1px solid var(--teal-semi);
+  }
+}
+
+.variation-tile__image-box {
+  width: 100%;
+  display: block;
+  height: 60px;
+  margin: 4px auto;
+  overflow: hidden;
+  position: relative;
+}
+
+.variation-tile__name {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  padding: 4px;
+  background-color: var(--shadow);
+
+  input,
+  input:disabled {
+    background-color: transparent;
+    border: none;
+    cursor: pointer;
+    // the global input padding of production
+    padding: 0 6px;
+  }
+}
+
+.variation-tile__toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 2px;
+
+  i {
+    margin-left: 4px;
+  }
+}
+
+.variation-tile__name input {
+  width: 100%;
+  color: var(--paragraph);
+}

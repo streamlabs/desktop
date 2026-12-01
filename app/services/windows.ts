@@ -11,6 +11,10 @@ import { throttle } from 'lodash-decorators';
 import * as remote from '@electron/remote';
 
 import {
+  AlertBox,
+  MediaShare,
+  Poll,
+  ChatHighlight,
   FFZSettings,
   EventFilterMenu,
   BrowserSourceInteraction,
@@ -54,8 +58,6 @@ import {
   SceneTransitions,
 } from 'components/shared/ReactComponentList';
 
-import AlertBox from 'components/widgets/AlertBox.vue';
-
 import { byOS, OS } from 'util/operating-systems';
 import { UsageStatisticsService } from './usage-statistics';
 import { Inject } from 'services/core';
@@ -97,7 +99,10 @@ export function getComponents() {
     GameOverlayEventFeed,
     AdvancedStatistics,
     MultistreamChatInfo,
+    MediaShare,
     AlertBox,
+    Poll,
+    ChatHighlight,
     WelcomeToPrime,
     GoLiveWindow,
     EditStreamWindow,

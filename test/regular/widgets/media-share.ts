@@ -37,10 +37,11 @@ test('Media Share settings window layout', async t => {
   const sourceId = await createWidgetSource(WIDGET_TYPE.MediaShare, 'Media Share Layout');
   await openWidgetWindow(sourceId, 'Manage Media Settings');
 
-  // the settings navigation and the banned media section are shown
+  // the settings navigation, the banned media section and the editor tab are shown
   t.true(await isTextDisplayed('Manage Media Settings'));
   t.true(await isTextDisplayed('Source'));
   t.true(await isTextDisplayed('Banned Media'));
+  t.true(await isDisplayed('button=Widget Editor'));
 
   // the settings form is shown
   await waitForLabel('Price Per Second');
@@ -50,8 +51,6 @@ test('Media Share settings window layout', async t => {
   await waitForLabel('Spam Security');
 
   // Media Share has neither custom code nor custom fields
-  t.false(await isTextDisplayed('Custom Code'));
-  t.false(await isTextDisplayed('Custom Fields'));
   t.false(await isDisplayed('button=HTML CSS'));
 
   // Switching to the source tab replaces the media settings form

@@ -8,13 +8,13 @@ import { useWidgetRoot, WidgetModule } from './useWidget';
 // TODO: import other widgets here to avoid merge conflicts
 import { GenericGoal, GenericGoalModule } from '../GenericGoal';
 import { ChatBox, ChatBoxModule } from '../ChatBox';
+// ChatHighlight
 import { Credits, CreditsModule } from '../Credits';
 import { DonationTicker, DonationTickerModule } from '../DonationTicker';
 import { EmoteWall, EmoteWallModule } from '../EmoteWall';
 import { EventList, EventListModule } from '../EventList';
-import { MediaShare, MediaShareModule } from '../MediaShare';
-import { Poll, PollModule } from '../Poll';
-import { ChatHighlight, ChatHighlightModule } from '../ChatHighlight';
+// MediaShare
+// Poll
 import { SpinWheel, SpinWheelModule } from '../SpinWheel';
 import { SponsorBanner, SponsorBannerModule } from '../SponsorBanner';
 import { StreamBoss, StreamBossModule } from '../StreamBoss';
@@ -37,13 +37,13 @@ export const components = {
   SubscriberGoal: [GenericGoal, GenericGoalModule],
   SuperchatGoal: [GenericGoal, GenericGoalModule],
   ChatBox: [ChatBox, ChatBoxModule],
-  ChatHighlight: [ChatHighlight, ChatHighlightModule],
+  // ChatHighlight
   Credits: [Credits, CreditsModule],
   DonationTicker: [DonationTicker, DonationTickerModule],
   EmoteWall: [EmoteWall, EmoteWallModule],
   EventList: [EventList, EventListModule],
-  MediaShare: [MediaShare, MediaShareModule],
-  Poll: [Poll, PollModule],
+  // MediaShare
+  // Poll
   SpinWheel: [SpinWheel, SpinWheelModule],
   SponsorBanner: [SponsorBanner, SponsorBannerModule],
   StreamBoss: [StreamBoss, StreamBossModule],

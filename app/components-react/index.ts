@@ -56,6 +56,10 @@ import EventFilterMenu from './windows/EventFilterMenu';
 import BrowserSourceInteraction from './windows/BrowserSourceInteraction';
 import GameOverlayEventFeed from './windows/GameOverlayEventFeed';
 import OverlayPlaceholder from './windows/OverlayPlaceholder';
+import { MediaShare } from './widgets/widget-editor/MediaShare';
+import { Poll } from './widgets/widget-editor/Poll';
+import { ChatHighlight } from './widgets/widget-editor/ChatHighlight';
+import { LegacyAlertBox } from './widgets/widget-editor/LegacyAlertBox';
 
 // list of React components to be used inside Vue components
 export const components = {
@@ -118,4 +122,8 @@ export const components = {
   BrowserSourceInteraction,
   GameOverlayEventFeed,
   OverlayPlaceholder,
+  MediaShare: createRoot(MediaShare),
+  Poll: createRoot(Poll),
+  ChatHighlight: createRoot(ChatHighlight),
+  AlertBox: createRoot(LegacyAlertBox),
 };
