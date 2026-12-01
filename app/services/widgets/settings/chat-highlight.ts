@@ -70,6 +70,15 @@ export class ChatHighlightService extends WidgetSettingsService<IChatHighlightDa
     };
   }
 
+  /**
+   * Re-fetch settings into this service's state. Used by the React widget settings
+   * editor, which saves via WidgetsService and therefore bypasses this service's
+   * own save path, so `state.data` (read by pinMessage) would otherwise go stale.
+   */
+  async refreshSettings() {
+    await this.loadData();
+  }
+
   async pinMessage(messageData: IChatHighlightMessage) {
     if (!this.state.data) await this.loadData();
     const headers = authorizedHeaders(this.getApiToken());

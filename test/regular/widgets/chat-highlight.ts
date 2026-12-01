@@ -37,9 +37,8 @@ test('Chat Highlight settings window layout', async t => {
   t.true(await isTextDisplayed('Message Settings'));
   t.true(await isTextDisplayed('Name Settings'));
   t.true(await isTextDisplayed('Source'));
-  t.true(await isDisplayed('button=Widget Editor'));
-
   // Chat Highlight has no custom code
+  t.false(await isTextDisplayed('Custom Code'));
   t.false(await isDisplayed('button=HTML CSS'));
 
   // tab: Highlight Settings

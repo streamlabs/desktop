@@ -22,7 +22,10 @@ export type TWidgetType =
   | WidgetType.TipJar
   | WidgetType.StreamBoss
   | WidgetType.SpinWheel
-  | WidgetType.GamePulseWidget;
+  | WidgetType.GamePulseWidget
+  | WidgetType.MediaShare
+  | WidgetType.Poll
+  | WidgetType.ChatHighlight;
 
 export interface IWidgetConfig {
   type: TWidgetType;
@@ -389,9 +392,32 @@ export function getWidgetsConfig(
           }),
     },
 
-    // ChatHighlight: {
-    //
-    // },
+    // values mirror the legacy ChatHighlightService.getApiSettings() and WidgetDefinitions
+    [WidgetType.ChatHighlight]: {
+      type: WidgetType.ChatHighlight,
+
+      defaultTransform: {
+        width: 600,
+        height: 300,
+        x: 0.5,
+        y: 0.5,
+        anchor: AnchorPoint.Center,
+      },
+
+      settingsWindowSize: {
+        width: 850,
+        height: 700,
+      },
+
+      url: `https://${host}/widgets/chat-highlight?token=${token}`,
+      previewUrl: `https://${host}/widgets/chat-highlight?token=${token}`,
+      webSettingsUrl: `https://${host}/dashboard#/widgets/chat-highlight`,
+      dataFetchUrl: `https://${host}/api/v5/slobs/widget/chat-highlight`,
+      settingsSaveUrl: `https://${host}/api/v5/slobs/widget/chat-highlight`,
+      settingsUpdateEvent: 'chatHighlightSettingsUpdate',
+      customCodeAllowed: false,
+      customFieldsAllowed: false,
+    },
 
     [WidgetType.Credits]: {
       type: WidgetType.Credits,
@@ -472,13 +498,62 @@ export function getWidgetsConfig(
       testers: ['follow', 'sub', 'donation', 'bits'],
     },
 
-    // MediaShare: {
-    //
-    //  },
+    // values mirror the legacy MediaShareService.getApiSettings() and WidgetDefinitions
+    [WidgetType.MediaShare]: {
+      type: WidgetType.MediaShare,
 
-    // Poll: {
-    //
-    //  },
+      defaultTransform: {
+        width: 800,
+        height: 600,
+        x: 0.5,
+        y: 0,
+        anchor: AnchorPoint.North,
+      },
+
+      settingsWindowSize: {
+        width: 850,
+        height: 700,
+      },
+
+      url: `https://${host}/widgets/media/v1/${token}`,
+      previewUrl: `https://${host}/widgets/media/v1/${token}`,
+      webSettingsUrl: `https://${host}/dashboard#/widgets/mediashare`,
+      dataFetchUrl: `https://${host}/api/v5/slobs/widget/media`,
+      settingsSaveUrl: `https://${host}/api/v5/slobs/widget/media`,
+      settingsUpdateEvent: 'mediaSharingSettingsUpdate',
+      goalCreateEvent: 'newmediaShare',
+      goalResetEvent: 'mediaShareEnd',
+      testers: ['follow', 'sub', 'donation', 'bits'],
+      customCodeAllowed: false,
+      customFieldsAllowed: false,
+    },
+
+    // values mirror the legacy PollService.getApiSettings() and WidgetDefinitions
+    [WidgetType.Poll]: {
+      type: WidgetType.Poll,
+
+      defaultTransform: {
+        width: 800,
+        height: 400,
+        x: 0.5,
+        y: 0.5,
+        anchor: AnchorPoint.Center,
+      },
+
+      settingsWindowSize: {
+        width: 850,
+        height: 700,
+      },
+
+      url: `https://${host}/widgets/poll/${token}`,
+      previewUrl: `https://${host}/widgets/poll/${token}?simulate=1`,
+      webSettingsUrl: `https://${host}/dashboard#/widgets/poll`,
+      dataFetchUrl: `https://${host}/api/v5/slobs/widget/polls`,
+      settingsSaveUrl: `https://${host}/api/v5/slobs/widget/polls`,
+      settingsUpdateEvent: 'pollSettingsUpdate',
+      customCodeAllowed: true,
+      customFieldsAllowed: true,
+    },
 
     [WidgetType.SpinWheel]: {
       type: WidgetType.SpinWheel,

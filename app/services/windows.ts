@@ -54,10 +54,7 @@ import {
   SceneTransitions,
 } from 'components/shared/ReactComponentList';
 
-import MediaShare from 'components/widgets/MediaShare';
 import AlertBox from 'components/widgets/AlertBox.vue';
-import Poll from 'components/widgets/Poll';
-import ChatHighlight from 'components/widgets/ChatHighlight';
 
 import { byOS, OS } from 'util/operating-systems';
 import { UsageStatisticsService } from './usage-statistics';
@@ -100,10 +97,7 @@ export function getComponents() {
     GameOverlayEventFeed,
     AdvancedStatistics,
     MultistreamChatInfo,
-    MediaShare,
     AlertBox,
-    Poll,
-    ChatHighlight,
     WelcomeToPrime,
     GoLiveWindow,
     EditStreamWindow,

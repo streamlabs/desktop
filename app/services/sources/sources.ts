@@ -158,9 +158,9 @@ export const reactWidgets: TWidgetType[] = [
   'SuperchatGoal',
   'TipJar',
   'ViewerCount',
-  // 'ChatHighlight',
-  // 'MediaShare',
-  // 'Poll',
+  'ChatHighlight',
+  'MediaShare',
+  'Poll',
 ];
 
 class SourcesViews extends ViewHandler<ISourcesState> {
