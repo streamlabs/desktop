@@ -15251,7 +15251,6 @@ __metadata:
     vue-resize: 0.4.4
     vue-spinner: 1.0.3
     vue-template-compiler: 2.6.9
-    vue-toasted: 1.1.24
     vue-tsx-support: 2.3.3
     vuedraggable: 2.24.3
     vuejs-datepicker: ^1.6.2
@@ -17133,13 +17132,6 @@ __metadata:
   version: 1.9.1
   resolution: "vue-template-es2015-compiler@npm:1.9.1"
   checksum: ad1e85662783be3ee262c323b05d12e6a5036fca24f16dc0f7ab92736b675919cb4fa4b79b28753eac73119b709d1b36789bf60e8ae423f50c4db35de9370e8b
-  languageName: node
-  linkType: hard
-
-"vue-toasted@npm:1.1.24":
-  version: 1.1.24
-  resolution: "vue-toasted@npm:1.1.24"
-  checksum: db9ce6dab5e49dfcd750a0ee37509a5bd823ce936c666109598cb30b8b09ef0ed1995122ab6ff35dfefcf414d3ccf30ccbd1ebd5eef50e7e07087b78c4fd62c6
   languageName: node
   linkType: hard
 

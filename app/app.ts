@@ -19,7 +19,6 @@ import electron from 'electron';
 import * as Sentry from '@sentry/browser';
 import * as Integrations from '@sentry/integrations';
 import VTooltip from 'v-tooltip';
-import Toasted from 'vue-toasted';
 import VueI18n from 'vue-i18n';
 import VeeValidate from 'vee-validate';
 import ChildWindow from 'components/windows/ChildWindow';
@@ -214,7 +213,6 @@ require('./themes.g.less');
 // Initiates tooltips and sets their parent wrapper
 Vue.use(VTooltip);
 VTooltip.options.defaultContainer = '#mainWrapper';
-Vue.use(Toasted);
 Vue.use(VeeValidate); // form validations
 
 // Disable chrome default drag/drop behavior
