@@ -10,54 +10,6 @@ import { Subject } from 'rxjs';
 import { throttle } from 'lodash-decorators';
 import * as remote from '@electron/remote';
 
-import {
-  AlertBox,
-  MediaShare,
-  Poll,
-  ChatHighlight,
-  FFZSettings,
-  EventFilterMenu,
-  BrowserSourceInteraction,
-  GameOverlayEventFeed,
-  OverlayPlaceholder,
-  NameFolder,
-  NameScene,
-  GoLiveWindow,
-  EditStreamWindow,
-  IconLibraryProperties,
-  ScreenCaptureProperties,
-  GuestCamProperties,
-  SharedComponentsLibrary,
-  SourceProperties,
-  RenameSource,
-  AdvancedStatistics,
-  ManageSceneCollections,
-  WidgetWindow,
-  CustomCodeWindow,
-  SafeMode,
-  AdvancedAudio,
-  SourceShowcase,
-  SourceFilters,
-  MediaGallery,
-  Projector,
-  AddSource,
-  WelcomeToPrime,
-  NotificationsAndNews,
-  PlatformAppPopOut,
-  RecentEventsWindow,
-  EditTransform,
-  EditAutomations,
-  KevinSupport,
-  Blank,
-  Main,
-  MultistreamChatInfo,
-  MarketingModal,
-  ReactiveDataEditorWindow,
-  Settings,
-  Troubleshooter,
-  SceneTransitions,
-} from 'components/shared/ReactComponentList';
-
 import { byOS, OS } from 'util/operating-systems';
 import { UsageStatisticsService } from './usage-statistics';
 import { Inject } from 'services/core';
@@ -66,59 +18,62 @@ const { ipcRenderer } = electron;
 const BrowserWindow = remote.BrowserWindow;
 const uuid = window['require']('uuid/v4');
 
-// This is a list of components that are registered to be
-// top level components in new child windows.
-export function getComponents() {
-  return {
-    Main,
-    Settings,
-    FFZSettings,
-    SceneTransitions,
-    RenameSource,
-    AddSource,
-    NameScene,
-    NameFolder,
-    SafeMode,
-    SourceProperties,
-    SourceFilters,
-    Blank,
-    AdvancedAudio,
-    NotificationsAndNews,
-    Troubleshooter,
-    ManageSceneCollections,
-    Projector,
-    RecentEvents: RecentEventsWindow,
-    MediaGallery,
-    PlatformAppPopOut,
-    EditTransform,
-    EditAutomations,
-    KevinSupport,
-    OverlayPlaceholder,
-    BrowserSourceInteraction,
-    EventFilterMenu,
-    GameOverlayEventFeed,
-    AdvancedStatistics,
-    MultistreamChatInfo,
-    MediaShare,
-    AlertBox,
-    Poll,
-    ChatHighlight,
-    WelcomeToPrime,
-    GoLiveWindow,
-    EditStreamWindow,
-    IconLibraryProperties,
-    ScreenCaptureProperties,
-    GuestCamProperties,
-    SharedComponentsLibrary,
-    WidgetWindow,
-    CustomCodeWindow,
-    SourceShowcase,
-    MarketingModal,
-    ReactiveDataEditorWindow,
-  };
+// The components that can be shown as top level components in child / one-off windows,
+// mapped to the name of their React component (`components-react/index.ts`).
+// This file is loaded by the worker too, so it must not import UI code.
+const WINDOW_COMPONENTS = {
+  Main: 'Main',
+  Settings: 'Settings',
+  FFZSettings: 'FFZSettings',
+  SceneTransitions: 'SceneTransitions',
+  RenameSource: 'RenameSource',
+  AddSource: 'AddSource',
+  NameScene: 'NameScene',
+  NameFolder: 'NameFolder',
+  SafeMode: 'SafeMode',
+  SourceProperties: 'SourceProperties',
+  SourceFilters: 'SourceFilters',
+  Blank: 'Blank',
+  AdvancedAudio: 'AdvancedAudio',
+  NotificationsAndNews: 'NotificationsAndNews',
+  Troubleshooter: 'Troubleshooter',
+  ManageSceneCollections: 'ManageSceneCollections',
+  Projector: 'Projector',
+  RecentEvents: 'RecentEventsWindow',
+  MediaGallery: 'MediaGallery',
+  PlatformAppPopOut: 'PlatformAppPopOut',
+  EditTransform: 'EditTransform',
+  EditAutomations: 'EditAutomations',
+  KevinSupport: 'KevinSupport',
+  OverlayPlaceholder: 'OverlayPlaceholder',
+  BrowserSourceInteraction: 'BrowserSourceInteraction',
+  EventFilterMenu: 'EventFilterMenu',
+  GameOverlayEventFeed: 'GameOverlayEventFeed',
+  AdvancedStatistics: 'AdvancedStatistics',
+  MultistreamChatInfo: 'MultistreamChatInfo',
+  MediaShare: 'MediaShare',
+  AlertBox: 'AlertBox',
+  Poll: 'Poll',
+  ChatHighlight: 'ChatHighlight',
+  WelcomeToPrime: 'WelcomeToPrime',
+  GoLiveWindow: 'GoLiveWindow',
+  EditStreamWindow: 'EditStreamWindow',
+  IconLibraryProperties: 'IconLibraryProperties',
+  ScreenCaptureProperties: 'ScreenCaptureProperties',
+  GuestCamProperties: 'GuestCamProperties',
+  SharedComponentsLibrary: 'SharedComponentsLibrary',
+  WidgetWindow: 'WidgetWindow',
+  CustomCodeWindow: 'CustomCodeWindow',
+  SourceShowcase: 'SourceShowcase',
+  MarketingModal: 'MarketingModal',
+  ReactiveDataEditorWindow: 'ReactiveDataEditorWindow',
+} as const;
+
+export function getComponents(): Record<keyof typeof WINDOW_COMPONENTS, string> {
+  return WINDOW_COMPONENTS;
 }
 
-export type TWindowComponentName = keyof ReturnType<typeof getComponents> | '';
+export type TWindowComponentName = keyof typeof WINDOW_COMPONENTS | '';
 
 export interface IWindowOptions extends Electron.BrowserWindowConstructorOptions {
   componentName: TWindowComponentName;

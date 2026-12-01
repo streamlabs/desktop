@@ -1,0 +1,28 @@
+@import '../../styles/index';
+
+// Port of the (global) styles of components/windows/OneOffWindow.vue
+
+.blank-slate {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  height: 100%;
+  width: 100%;
+  z-index: @z-below;
+  font-size: 24px;
+  text-align: center;
+}
+
+.child-window-titlebar {
+  flex-shrink: 0;
+}
+
+.spinner-spacer {
+  flex-grow: 1;
+}
+
+.child-window-titlebar,
+.blank-slate {
+  background-color: var(--background);
+  color: var(--paragraph);
+}

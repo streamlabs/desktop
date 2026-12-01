@@ -1,5 +1,4 @@
 /// <reference path="../../../app/index.d.ts" />
-/// <reference path="../../../app/jsx.d.ts" />
 import { ExecutionContext } from 'ava';
 import { getApiClient } from '../api-client';
 import { DismissablesService } from 'services/dismissables';
