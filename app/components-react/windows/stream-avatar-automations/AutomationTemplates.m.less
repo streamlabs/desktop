@@ -268,7 +268,7 @@
 }
 
 .cardThumb {
-  height: 128px;
+  aspect-ratio: 16 / 9;
   background: var(--section-alt);
   overflow: hidden;
 }
@@ -468,7 +468,8 @@
 .coverPanel {
   position: relative;
   width: 348px;
-  height: 241px;
+  aspect-ratio: 16 / 9;
+  align-self: flex-start;
   flex-shrink: 0;
   border-radius: 6px;
   overflow: hidden;
@@ -542,7 +543,7 @@
 
 .rowThumb {
   width: 64px;
-  height: 40px;
+  height: 36px;
   flex-shrink: 0;
   border-radius: 4px;
   object-fit: cover;
