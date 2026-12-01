@@ -84,8 +84,9 @@ function validateAction(
 
     case 'common.show_source':
     case 'common.hide_source': {
-      const name = props.source?.name?.trim();
-      if (!name) {
+      // Trim only to detect a blank pick; source names are matched exactly at runtime.
+      const name = props.source?.name;
+      if (!name?.trim()) {
         issues.push(actionIssue('source', $t('Select a source.')));
       } else if (!resources.sources.some(s => s.name === name)) {
         issues.push(actionIssue('source', $t('Source "%{name}" is unavailable.', { name })));
