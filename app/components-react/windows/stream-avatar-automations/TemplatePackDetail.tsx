@@ -119,16 +119,21 @@ export default function TemplatePackDetail({
                       <div className={styles.rowTitle}>{item.title}</div>
                       <div className={styles.rowDesc}>{item.description}</div>
                     </div>
-                    <div
+                    <button
+                      type="button"
                       className={cx(styles.rowPlay, { [styles.rowPause]: previewPlaying })}
+                      aria-label={previewPlaying ? $t('Pause preview') : $t('Play preview')}
                       onClick={e => {
                         e.stopPropagation();
                         if (!previewing) startPreview(i);
                         else setPreviewPaused(paused => !paused);
                       }}
                     >
-                      <i className={previewPlaying ? 'icon-pause' : 'icon-play-round'} />
-                    </div>
+                      <i
+                        className={previewPlaying ? 'icon-pause' : 'icon-play-round'}
+                        aria-hidden="true"
+                      />
+                    </button>
                     <div className={cx(styles.rowCheck, { [styles.rowCheckActive]: selected })}>
                       {selected && <i className="icon-check-mark" />}
                     </div>

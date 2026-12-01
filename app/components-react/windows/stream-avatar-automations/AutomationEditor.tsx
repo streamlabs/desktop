@@ -311,7 +311,7 @@ export default function AutomationEditor({ initial, onClose }: Props) {
                   index={i}
                   trigger={row}
                   valueError={valueMissing[i] ? valueError : undefined}
-                  canRemove={i > 0}
+                  canRemove={triggers.length > 1}
                   onChange={handleTriggerChange}
                   onRemove={handleTriggerRemove}
                 />
