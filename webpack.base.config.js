@@ -124,7 +124,7 @@ module.exports = {
             },
           },
         ],
-        include: [path.resolve(__dirname, 'app/components'), path.resolve(__dirname, 'updater')],
+        include: [path.resolve(__dirname, 'updater')],
       },
       {
         test: /\.ts$/,
@@ -141,25 +141,6 @@ module.exports = {
             },
           },
         },
-      },
-      {
-        test: path => {
-          const match = !!path.match(/components[\\/].+\.tsx$/);
-          return match;
-        },
-        include: path.resolve(__dirname, 'app/components'),
-        use: [
-          'babel-loader',
-          {
-            loader: 'ts-loader',
-            options: {
-              reportFiles: tsxFiles,
-              compilerOptions: {
-                strictNullChecks: !!process.env.SLOBS_STRICT_NULLS,
-              },
-            },
-          },
-        ],
       },
       {
         test: path => {
@@ -191,7 +172,6 @@ module.exports = {
       {
         test: /(?<!\.[mg])\.less$/, // Vue style tags
         include: [
-          path.resolve(__dirname, 'app/components'),
           path.resolve(__dirname, 'app/components-react'),
           path.resolve(__dirname, 'updater'),
         ],
@@ -211,7 +191,6 @@ module.exports = {
       {
         test: /\.m.less$/, // Local style modules
         include: [
-          path.resolve(__dirname, 'app/components'),
           path.resolve(__dirname, 'app/components-react'),
         ],
         use: [
@@ -287,7 +266,6 @@ module.exports = {
         test: /\.less$/, // Local style modules
         exclude: [
           path.resolve(__dirname, 'updater'),
-          path.resolve(__dirname, 'app/components'),
           path.resolve(__dirname, 'app/components-react'),
           path.resolve(__dirname, 'app/app.g.less'),
           path.resolve(__dirname, 'app/themes.g.less'),

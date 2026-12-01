@@ -17,10 +17,7 @@ import { AppService } from './services/app';
 import Utils from './services/utils';
 import electron from 'electron';
 import * as Sentry from '@sentry/browser';
-import * as Integrations from '@sentry/integrations';
-import VTooltip from 'v-tooltip';
 import VueI18n from 'vue-i18n';
-import VeeValidate from 'vee-validate';
 import { UserService, setSentryContext } from 'services/user';
 import { getResource } from 'services';
 import * as obs from '../obs-api';
@@ -35,8 +32,8 @@ import { DiagnosticsService } from 'services/diagnostics';
 
 import React from 'react';
 import ReactDOM from 'react-dom';
-// required instead of imported so this (non-React) tsconfig, which still has the Vue JSX
-// typings, does not type-check the React code (same as the former Vue `ReactComponent` bridge)
+// required instead of imported: the React code is type-checked by its own (stricter) tsconfig,
+// importing it here would type-check it with the settings of this one
 const { default: WindowRoot, setWindowRefreshing } = require('components-react/root/WindowShell');
 
 const { ipcRenderer } = electron;
@@ -174,7 +171,6 @@ if (isProduction || process.env.SLOBS_REPORT_TO_SENTRY) {
 
       return isSampled || event.tags?.feature === 'highlighter' ? event : null;
     },
-    integrations: [new Integrations.Vue({ Vue })],
   });
 
   const oldConsoleError = console.error;
@@ -205,11 +201,6 @@ if (isProduction || process.env.SLOBS_REPORT_TO_SENTRY) {
 
 require('./app.g.less');
 require('./themes.g.less');
-
-// Initiates tooltips and sets their parent wrapper
-Vue.use(VTooltip);
-VTooltip.options.defaultContainer = '#mainWrapper';
-Vue.use(VeeValidate); // form validations
 
 // Disable chrome default drag/drop behavior
 document.addEventListener('dragover', event => event.preventDefault());

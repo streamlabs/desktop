@@ -110,35 +110,22 @@ type Flatten<
 
 // list of modules without type definitions
 declare module 'raven-js/*';
-declare module 'v-tooltip';
 declare module 'traverse';
-declare module 'vue-multiselect';
 declare module 'unzip-stream';
 declare module 'node-fontinfo';
 declare module 'uuid/*';
 declare module 'rimraf';
-declare module 'vue-color';
-declare module 'vue-popperjs';
-declare module 'vue-slider-component';
-declare module 'vuedraggable';
 declare module 'font-manager';
-declare module 'vue-codemirror';
 declare module 'recursive-readdir';
 declare module 'hyperform';
 declare module 'emojione';
-declare module 'vue-resize';
 declare module 'serve-handler';
-declare module 'v-selectpage';
 declare module '*.m.less';
 declare module '*.lazy.less';
-declare module 'streamlabs-beaker';
 declare module '*.vert';
 declare module '*.frag';
 declare module 'mark.js';
-declare module 'vuejs-datepicker';
-declare module 'vuejs-datepicker/dist/locale';
 declare module 'color-picker';
-declare module 'overlayscrollbars-vue';
 declare module 'gl-transitions';
 
 // React modules

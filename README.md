@@ -131,12 +131,10 @@ are unable to return values.  In general, receiving information from
 services is best done via `views`.  `views` are executed in-window, and
 backed by our `vuex` data store, which is replicated across windows.
 
-### Vue / React
+### React
 
-We are in the process of migrating from Vue to React. There are many components
-of both frameworks in our codebase currently. All new components should be
-written in React, and major non-trivial changes to existing Vue components
-should be accompanied with a rewrite to React.
+The UI is written in React (`app/components-react`). The migration from Vue is
+complete; only the separate updater window (`updater/`) still uses Vue.
 
 We exclusively use functional components in React, relying on the hooks API
 for things like component state and lifecycle.

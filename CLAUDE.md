@@ -5,8 +5,9 @@ into every session. Deep architecture lives in `ARCHITECTURE.md` (read it when a
 change touches the window/service/state/IPC model).
 
 This is **Streamlabs Desktop** (`slobs-client`): an Electron live‑streaming app
-built on OBS. Large, old, and mid‑migration on two fronts (Vue → React for UI,
-Vuex → Realm/React for state), with several non‑obvious invariants. Read the
+built on OBS. Large, old, and mid‑migration from Vuex → Realm/React for state (the
+UI is React; the Vue → React UI migration is done, see `docs/vue-removal-plan.md`),
+with several non‑obvious invariants. Read the
 relevant service before editing it; prefer targeted reads over broad assumptions.
 
 ## Commands
@@ -90,9 +91,10 @@ See `ARCHITECTURE.md` for the full model and the _why_ behind the sharp edges.
    - Reads: use `views` (Vuex) or read Realm objects directly.
 3. **Register new services** in `app/app-services.ts` — it's hand‑maintained, not
    generated. A service that isn't registered won't resolve.
-4. **New UI is React.** Functional components + hooks only, in
-   `app/components-react/` (`.tsx`). Vue (`app/components/`, `.vue`) is legacy and
-   frozen — only touch it to migrate a component to React.
+4. **UI is React.** Functional components + hooks only, in
+   `app/components-react/` (`.tsx`). Every window is mounted by React
+   (`app/components-react/root/WindowShell.tsx`); there is no Vue UI in the app
+   (only the separate updater window in `updater/` still uses Vue).
 5. **Don't edit generated/build output:** `bundles/`, `*.g.less`, `updater/build/`,
    `dist/`, `test-dist/`, `docs/dist/`.
 6. **Honor in‑code warnings.** Respect `DO NOT CALL` / `@warning` markers — e.g.
@@ -142,8 +144,7 @@ suite (and `yarn package`) unless explicitly asked.
 | `app/services-manager.ts`                 | Service instantiation + IPC proxying.                          |
 | `app/services/api/internal-api-client.ts` | Client side of cross‑window service calls.                     |
 | `app/store/`                              | Vuex store + cross‑window mutation sync (legacy).              |
-| `app/components-react/`                   | React UI (current).                                            |
-| `app/components/`                         | Vue UI (legacy).                                               |
+| `app/components-react/`                   | React UI; `root/WindowShell.tsx` mounts every window.          |
 | `test/`                                   | e2e/stress/screen/performance tests + helpers.                 |
 
 ## Useful env vars (dev)
