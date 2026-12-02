@@ -3,8 +3,9 @@ name: 'Frontend Tests'
 on:
   push:
     branches: [staging, master]
+  # No `branches` filter: stacked PRs are based on another PR's branch, and the top of a
+  # stack must run this workflow since its parents skip the frontend tests.
   pull_request:
-    branches: [staging, master]
     types: [synchronize, opened, reopened]
   workflow_dispatch:
 
@@ -47,10 +48,100 @@ jobs:
       has-testable-changes: ${{ steps.filter.outputs.src }}
       has-dependency-changes: ${{ steps.filter.outputs.deps }}
 
+  # Frontend tests are expensive, so for a stack of PRs (each PR's base is the previous PR's
+  # head branch) only the top PR runs them. A PR is the top of its stack when no open PR is
+  # based on its head branch. Rebasing a stack pushes every branch and re-evaluates each PR,
+  # so a PR stacked on a previous "top" demotes it. Lower PRs still run ESLint.
+  stack-top:
+    name: 'Detect Top of PR Stack'
+    runs-on: ubuntu-latest
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          STALE_WAIT_SECONDS: 10
+          BASE_REF: ${{ github.base_ref }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          # Only same-repo PRs can be stacked. A fork PR's head branch name (e.g. `staging`)
+          # would otherwise match unrelated PRs in this repo that share that base branch.
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ] || [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "is-top=true" >> "$GITHUB_OUTPUT"
+            echo "is-stacked=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # A PR is stacked when its base branch is the head branch of another open PR. The
+          # paths filter in `testable-changes` only sees this PR's own diff (against that
+          # parent), so a stacked tip can't tell whether the stack below it has testable changes.
+          # Always test stacked tips instead of guessing.
+          parents=$(gh api -X GET repos/$REPO/pulls -f state=open -f head="$OWNER:$BASE_REF" --jq '.[].number')
+          if [ -n "$parents" ]; then
+            echo "is-stacked=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is-stacked=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          # Only same-repo children count: stack-parent-rerun.yml ignores fork PR events, so a
+          # fork child would demote this PR with nothing to promote it again when it closes.
+          # A child only covers this PR if its branch already contains this PR's latest commit.
+          # Pushing to a parent doesn't fire `synchronize` on its children, so a child still based
+          # on an older commit would leave the new commit untested. Compare against the child's
+          # live branch ref, not the PR's head SHA, which can lag behind a just-pushed rebase.
+          # Any failed lookup counts as stale, so the failure mode is an extra test run rather
+          # than a skipped one. Sets `children` and `stale`.
+          find_stale_children() {
+            children=$(gh api -X GET --paginate "repos/$REPO/pulls" -f state=open -f base="$HEAD_REF" \
+              --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | "\(.number) \(.head.ref)"')
+            stale=""
+            while read -r number ref; do
+              [ -z "$number" ] && continue
+              status=$(gh api "repos/$REPO/compare/$HEAD_SHA...$ref" --jq .status 2>/dev/null || echo error)
+              case "$status" in
+                ahead|identical) ;;
+                *) stale="$stale #$number" ;;
+              esac
+            done <<< "$children"
+          }
+
+          find_stale_children
+          # Whole-stack rebases push parents before their children, so a stale child is usually
+          # just a push that hasn't landed yet. Wait once and look again, so a stack rebase doesn't
+          # run the tests on every PR. Only wait when something is stale: PRs without children, or
+          # with up-to-date children, don't pay the delay.
+          if [ -n "$stale" ]; then
+            echo "Open PRs based on $HEAD_REF don't contain its latest commit yet:$stale. Waiting ${STALE_WAIT_SECONDS}s in case a stack push is still landing."
+            sleep "$STALE_WAIT_SECONDS"
+            find_stale_children
+          fi
+
+          if [ -z "$children" ]; then
+            echo "is-top=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$stale" ]; then
+            echo "Open PRs based on $HEAD_REF still don't contain its latest commit:$stale. Testing this PR."
+            echo "is-top=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Not the top of the stack. Open PRs based on $HEAD_REF: $(echo "$children" | cut -d' ' -f1 | tr '\n' ' ')"
+            echo "is-top=false" >> "$GITHUB_OUTPUT"
+          fi
+    outputs:
+      is-top: ${{ steps.check.outputs.is-top }}
+      is-stacked: ${{ steps.check.outputs.is-stacked }}
+
   prepare-frontend-tests:
     name: 'Prepare Frontend Tests'
-    needs: testable-changes
-    if: needs.testable-changes.outputs.has-testable-changes == 'true' || needs.testable-changes.outputs.has-dependency-changes == 'true' || github.event_name == 'push'
+    needs: [testable-changes, stack-top]
+    if: >-
+      needs.stack-top.outputs.is-top == 'true' && (
+        needs.testable-changes.outputs.has-testable-changes == 'true' ||
+        needs.testable-changes.outputs.has-dependency-changes == 'true' ||
+        needs.stack-top.outputs.is-stacked == 'true' ||
+        github.event_name == 'push'
+      )
     runs-on: windows-2022
     timeout-minutes: 80
     steps:
@@ -90,8 +181,12 @@ jobs:
           retention-days: 1
   verify-binary:
     name: 'Verify Game Capture Binary Signatures'
-    needs: [testable-changes, prepare-frontend-tests]
-    if: needs.testable-changes.outputs.has-testable-changes == 'true' || needs.testable-changes.outputs.has-dependency-changes == 'true' || github.event_name == 'push'
+    needs: [testable-changes, stack-top, prepare-frontend-tests]
+    if: >-
+      needs.testable-changes.outputs.has-testable-changes == 'true' ||
+      needs.testable-changes.outputs.has-dependency-changes == 'true' ||
+      needs.stack-top.outputs.is-stacked == 'true' ||
+      github.event_name == 'push'
     runs-on: windows-2022
     timeout-minutes: 10
     steps:
@@ -298,7 +393,7 @@ jobs:
     if: always()
     # Note: every required job in this workflow must be accounted in the results collation
     # to work properly as a required check
-    needs: [testable-changes, prepare-frontend-tests, verify-binary, test, es-lint-strict-nulls]
+    needs: [testable-changes, stack-top, prepare-frontend-tests, verify-binary, test, es-lint-strict-nulls]
     runs-on: ubuntu-latest
     steps:
       - name: 'Check CI Results'
