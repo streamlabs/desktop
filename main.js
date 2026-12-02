@@ -707,7 +707,9 @@ ipcMain.on('protocolLinkReady', () => {
 
 // A build handed over with unreleased changes (electron-builder/ai-preview.config.js) ships this
 // file next to the executable: updating to a public release would replace those changes.
-const skipAutoUpdate = fs.existsSync(path.join(path.dirname(app.getPath('exe')), 'skip-auto-update'));
+const skipAutoUpdate = fs.existsSync(
+  path.join(path.dirname(app.getPath('exe')), 'skip-auto-update'),
+);
 
 app.on('ready', () => {
   if (

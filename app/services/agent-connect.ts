@@ -10,7 +10,8 @@
  *   2. Our settings applied to that profile's config in one write: the Streamlabs and NVIDIA
  *      Broadcast MCP servers (NVIDIA's port read from this machine), toolsets, the skill
  *      loaded on start, and a few agent features turned off that get in the way of a demo.
- *   3. The Streamlabs skill and the stream-health watcher installed where Hermes finds them.
+ *   3. The Streamlabs skill, and the stream-health watcher (run with this app's own runtime)
+ *      installed where Hermes finds them.
  *   4. Only if the user ticks the box: the profile made the one Hermes opens.
  *   5. Hermes' background service restarted, so the profile connects with these settings.
  *
@@ -53,15 +54,63 @@ export interface IConnectResult {
   next?: string;
 }
 
-function hermesHome(): string {
-  return path.join(
-    process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local'),
-    'hermes',
-  );
+function localAppData(): string {
+  return process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local');
 }
 
-function hermesExe(): string {
-  return path.join(hermesHome(), 'bin', 'hermes.exe');
+/** True if the path exists. lstat, because Store app aliases are links stat can't follow. */
+function present(p: string): boolean {
+  try {
+    fs.lstatSync(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The Hermes command, wherever Hermes was installed from:
+ *  - the PowerShell installer: %LOCALAPPDATA%\hermes\bin\hermes.exe
+ *  - the Microsoft Store: an app alias, %LOCALAPPDATA%\Microsoft\WindowsApps\hermes.exe
+ *  - anything else that put hermes.exe on PATH.
+ */
+function hermesExe(): string | null {
+  const candidates = [
+    path.join(localAppData(), 'hermes', 'bin', 'hermes.exe'),
+    path.join(localAppData(), 'Microsoft', 'WindowsApps', 'hermes.exe'),
+    ...(process.env.PATH ?? '')
+      .split(path.delimiter)
+      .filter(Boolean)
+      .map(dir => path.join(dir, 'hermes.exe')),
+  ];
+  return candidates.find(present) ?? null;
+}
+
+/**
+ * Hermes' data folder (config.yaml, profiles, skills). HERMES_HOME if set, else the default
+ * %LOCALAPPDATA%\hermes, which the installer and the Store version share. A Store app's writes
+ * can also land in its private copy of LocalAppData, so look there too.
+ */
+function hermesHome(): string {
+  const candidates = [
+    process.env.HERMES_HOME,
+    path.join(localAppData(), 'hermes'),
+    ...storeCopies(),
+  ].filter((p): p is string => !!p);
+  return candidates.find(p => present(path.join(p, 'config.yaml'))) ?? candidates[0];
+}
+
+/** %LOCALAPPDATA%\Packages\<Hermes package>\LocalCache\Local\hermes, for Store installs. */
+function storeCopies(): string[] {
+  try {
+    const packages = path.join(localAppData(), 'Packages');
+    return fs
+      .readdirSync(packages)
+      .filter(name => /hermes|nous/i.test(name))
+      .map(name => path.join(packages, name, 'LocalCache', 'Local', 'hermes'));
+  } catch {
+    return [];
+  }
 }
 
 function profileDir(name: string): string {
@@ -95,14 +144,22 @@ function mcpRunning(): Promise<boolean> {
 
 /** Run the Hermes CLI. Resolves with its output; rejects with a readable message. */
 function hermes(args: string[], timeoutMs = 120000): Promise<string> {
+  const exe = hermesExe();
+  if (!exe) return Promise.reject(new Error("Hermes isn't installed"));
   return new Promise((resolve, reject) => {
-    execFile(
-      hermesExe(),
+    const child = execFile(
+      exe,
       args,
       {
         timeout: timeoutMs,
         windowsHide: true,
-        env: { ...process.env, PYTHONIOENCODING: 'utf-8', NO_COLOR: '1' },
+        // Never wait on a prompt nobody can answer: Hermes answers them with their defaults.
+        env: {
+          ...process.env,
+          PYTHONIOENCODING: 'utf-8',
+          NO_COLOR: '1',
+          HERMES_NONINTERACTIVE: '1',
+        },
       },
       (err, stdout, stderr) => {
         const out = `${stdout ?? ''}${stderr ?? ''}`.trim();
@@ -110,11 +167,48 @@ function hermes(args: string[], timeoutMs = 120000): Promise<string> {
         else resolve(out);
       },
     );
+    child.stdin?.end();
   });
 }
 
+/**
+ * The config.yaml Hermes itself uses for a profile, asked from Hermes rather than guessed (its
+ * data folder depends on how it was installed). Falls back to the usual location.
+ */
+async function profileConfigPath(profile: string): Promise<string> {
+  const guess = path.join(profileDir(profile), 'config.yaml');
+  try {
+    const out = await hermes(['-p', profile, 'config', 'path'], 60000);
+    const line = out
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .reverse()
+      .find(l => /config\.ya?ml$/i.test(l));
+    if (!line) return guess;
+    if (present(line)) return line;
+    // A Store app's view of LocalAppData can be its private copy; map the path into it.
+    const rel = path.relative(localAppData(), line);
+    if (!rel.startsWith('..')) {
+      const mapped = storeCopies()
+        .map(home => path.join(path.dirname(home), rel))
+        .find(present);
+      if (mapped) return mapped;
+    }
+    return line;
+  } catch {
+    return guess;
+  }
+}
+
+/** Write a file in one step (temp file, then rename), so nothing ever reads half of it. */
+function writeAtomic(file: string, text: string): void {
+  const tmp = `${file}.streamlabs-tmp`;
+  fs.writeFileSync(tmp, text, 'utf8');
+  fs.renameSync(tmp, file);
+}
+
 /** Where the files we install into Hermes come from: the repo in dev, next to the app when installed. */
-function assetPath(file: 'SKILL.md' | 'stream-watch' | 'stream_health_monitor.py'): string {
+function assetPath(file: 'SKILL.md' | 'stream-watch.js'): string {
   if (remote.app.isPackaged) {
     return path.join(path.dirname(process.execPath), 'mcp', 'hermes', file);
   }
@@ -122,6 +216,41 @@ function assetPath(file: 'SKILL.md' | 'stream-watch' | 'stream_health_monitor.py
   return file === 'SKILL.md'
     ? path.join(repo, 'mcp', 'skill-demo', 'SKILL.md')
     : path.join(repo, 'mcp', 'scripts', 'hermes', file);
+}
+
+/**
+ * Install the stream watcher into a folder on Hermes' PATH: the script, plus two launchers that
+ * run it with this app's own runtime (no Python or Node needed on the machine). `stream-watch`
+ * is for Git Bash, `stream-watch.cmd` for cmd / PowerShell, so the skill's one command works
+ * whichever shell Hermes' terminal uses.
+ */
+function installStreamWatch(bin: string): void {
+  fs.mkdirSync(bin, { recursive: true });
+  const script = path.join(bin, 'stream-watch.js');
+  fs.copyFileSync(assetPath('stream-watch.js'), script);
+  const exe = remote.app.getPath('exe');
+  const fwd = (p: string) => p.replace(/\\/g, '/');
+  fs.writeFileSync(
+    path.join(bin, 'stream-watch'),
+    [
+      '#!/usr/bin/env bash',
+      '# Installed by Streamlabs Desktop (Settings > AI Agents): the stream health watcher.',
+      `ELECTRON_RUN_AS_NODE=1 exec "${fwd(exe)}" "${fwd(script)}" --until-degraded`,
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  fs.writeFileSync(
+    path.join(bin, 'stream-watch.cmd'),
+    [
+      '@echo off',
+      'rem Installed by Streamlabs Desktop (Settings > AI Agents): the stream health watcher.',
+      'set ELECTRON_RUN_AS_NODE=1',
+      `"${exe}" "${script}" --until-degraded`,
+      '',
+    ].join('\r\n'),
+    'utf8',
+  );
 }
 
 /** Set obj[a][b][c] = value, creating objects on the way. */
@@ -135,14 +264,31 @@ function setPath(obj: any, keys: string[], value: unknown): void {
 }
 
 /**
- * Stop Hermes' gateway process so it starts fresh (the Hermes desktop app restarts it right
- * away, or on its next launch) and every profile reconnects from its current settings.
- * Returns how many gateway processes were stopped.
+ * Restart Hermes' gateway (the one background process that runs every Hermes chat, for all
+ * profiles) so each profile reconnects from its current settings. Hermes' own restart first:
+ * it stops cleanly and starts the replacement in the background, for any install type.
+ * Stopping the process directly is the fallback.
  */
-function restartHermesGateway(): Promise<number> {
+async function restartHermesGateway(): Promise<string> {
+  try {
+    await hermes(['-p', 'default', 'gateway', 'restart', '--detach', '-y'], 240000);
+    return 'restarted';
+  } catch (e: unknown) {
+    const stopped = await killHermesGateway();
+    if (!stopped) throw e;
+    return 'stopped; Hermes starts it again when you open it';
+  }
+}
+
+/** Stop the gateway process(es) directly. Returns how many were stopped. */
+function killHermesGateway(): Promise<number> {
+  // python.exe for the installer version; the Store version may run pythonw.exe or its own
+  // launcher. The name filter also keeps this PowerShell process (whose command line contains
+  // the pattern) from matching itself.
   const query =
-    'Get-CimInstance Win32_Process -Filter "Name=\'python.exe\'" | ' +
-    "Where-Object { $_.CommandLine -like '*hermes_cli.main*gateway run*' } | " +
+    'Get-CimInstance Win32_Process | ' +
+    "Where-Object { $_.Name -match '^(python|pythonw|hermes[\\w-]*)\\.exe$' -and " +
+    "$_.CommandLine -like '*gateway run*' -and $_.CommandLine -like '*hermes*' } | " +
     'ForEach-Object { $_.ProcessId }';
   return new Promise((resolve, reject) => {
     execFile(
@@ -175,7 +321,7 @@ export class AgentConnectService extends Service {
     return {
       mcpUrl: MCP_URL,
       mcpRunning: await mcpRunning(),
-      hermesFound: fs.existsSync(hermesExe()),
+      hermesFound: !!hermesExe(),
       nvidiaPort: nvidiaPort(),
       profileExists: fs.existsSync(path.join(profileDir(AGENT_PROFILE), 'config.yaml')),
     };
@@ -193,10 +339,14 @@ export class AgentConnectService extends Service {
     };
 
     // 1. Prerequisites
-    if (!fs.existsSync(hermesExe())) {
-      return fail('Find Hermes', `Hermes isn't installed (looked for ${hermesExe()}).`);
+    const exe = hermesExe();
+    if (!exe) {
+      return fail(
+        'Find Hermes',
+        "Hermes isn't installed, or its command isn't available. Install Hermes and try again.",
+      );
     }
-    steps.push({ label: 'Find Hermes', ok: true });
+    steps.push({ label: 'Find Hermes', ok: true, detail: exe });
 
     if (!(await mcpRunning())) {
       return fail(
@@ -219,9 +369,7 @@ export class AgentConnectService extends Service {
     );
 
     // 2. The profile: a clone of their active one (keeps their model and logins), or update it.
-    const dir = profileDir(AGENT_PROFILE);
-    const configFile = path.join(dir, 'config.yaml');
-    if (!fs.existsSync(configFile)) {
+    if (!fs.existsSync(path.join(profileDir(AGENT_PROFILE), 'config.yaml'))) {
       try {
         await hermes([
           'profile',
@@ -238,11 +386,18 @@ export class AgentConnectService extends Service {
           detail: 'from your current Hermes profile',
         });
       } catch (e: unknown) {
-        return fail('Create the Streamlabs profile', e instanceof Error ? e.message : String(e));
+        const message = e instanceof Error ? e.message : String(e);
+        // Already there (we looked in the wrong folder): update it like any existing profile.
+        if (!/already exists/i.test(message)) return fail('Create the Streamlabs profile', message);
+        steps.push({ label: 'Streamlabs profile', ok: true, detail: 'already there; updating it' });
       }
     } else {
       steps.push({ label: 'Streamlabs profile', ok: true, detail: 'already there; updating it' });
     }
+
+    // Where Hermes keeps this profile, from Hermes itself.
+    const configFile = await profileConfigPath(AGENT_PROFILE);
+    const dir = path.dirname(configFile);
 
     // 3. Our settings, in one write.
     try {
@@ -254,6 +409,10 @@ export class AgentConnectService extends Service {
           enabled: true,
           tools: { include: NVIDIA_TOOLS },
         });
+      } else if (config.mcp_servers?.['nvidia-broadcast']) {
+        // From an earlier connect: its port may be stale, and a server that never answers slows
+        // every chat down. Connecting again with Broadcast running turns it back on.
+        config.mcp_servers['nvidia-broadcast'].enabled = false;
       }
       // Skills to read the playbook, vision for screenshots, clarify, and terminal for the
       // stream watcher (the skill allows exactly one terminal command).
@@ -263,7 +422,7 @@ export class AgentConnectService extends Service {
       setPath(config, ['tools', 'tool_search', 'enabled'], 'off');
       setPath(config, ['curator', 'enabled'], false);
       setPath(config, ['auxiliary', 'background_review', 'enabled'], false);
-      fs.writeFileSync(configFile, yaml.safeDump(config, { lineWidth: -1, noRefs: true }), 'utf8');
+      writeAtomic(configFile, yaml.safeDump(config, { lineWidth: -1, noRefs: true }));
       steps.push({ label: 'Connect Hermes to Streamlabs and NVIDIA Broadcast', ok: true });
     } catch (e: unknown) {
       return fail('Update the profile settings', e instanceof Error ? e.message : String(e));
@@ -274,12 +433,11 @@ export class AgentConnectService extends Service {
       const skillDir = path.join(dir, 'skills', 'media', 'streamlabs-studio');
       fs.mkdirSync(skillDir, { recursive: true });
       fs.copyFileSync(assetPath('SKILL.md'), path.join(skillDir, 'SKILL.md'));
-      const bin = path.join(hermesHome(), 'bin');
-      fs.copyFileSync(assetPath('stream-watch'), path.join(bin, 'stream-watch'));
-      fs.copyFileSync(
-        assetPath('stream_health_monitor.py'),
-        path.join(bin, 'stream_health_monitor.py'),
-      );
+      // Hermes' terminal adds the profile's own bin folder to PATH (the PowerShell installer
+      // also puts the top-level one on PATH; the Store version doesn't), so install to both.
+      for (const bin of [path.join(dir, 'bin'), path.join(hermesHome(), 'bin')]) {
+        installStreamWatch(bin);
+      }
       steps.push({ label: 'Install the Streamlabs skill and stream watcher', ok: true });
     } catch (e: unknown) {
       return fail('Install the Streamlabs skill', e instanceof Error ? e.message : String(e));
@@ -321,29 +479,29 @@ export class AgentConnectService extends Service {
     // 6. Restart Hermes' background service (the gateway). It keeps running when the Hermes
     // window is closed, and keeps a server's old connection when only its settings change, so
     // without this a new or changed profile can be left with no working Streamlabs tools.
+    let restarted = true;
     try {
-      const stopped = await restartHermesGateway();
       steps.push({
         label: "Restart Hermes' background service",
         ok: true,
-        detail: stopped ? 'Hermes starts it again by itself' : 'it was not running',
+        detail: await restartHermesGateway(),
       });
     } catch (e: unknown) {
+      restarted = false;
       steps.push({
         label: "Restart Hermes' background service",
         ok: false,
-        detail: `${
-          e instanceof Error ? e.message : String(e)
-        }. Restart your computer if Streamlabs tools don't show up.`,
+        detail: e instanceof Error ? e.message : String(e),
       });
     }
 
-    return {
-      ok: true,
-      steps,
-      next: makeDefault
-        ? 'Open Hermes and start a new chat.'
-        : `Open Hermes, switch to the "${AGENT_PROFILE}" profile (the profile menu), and start a new chat.`,
-    };
+    let next = makeDefault
+      ? 'Open Hermes and start a new chat.'
+      : `Open Hermes, switch to the "${AGENT_PROFILE}" profile (the profile menu), and start a new chat.`;
+    if (!restarted) {
+      next =
+        'Hermes is set up, but its background service did not restart. Quit Hermes completely (including from the system tray), or restart your computer, then open Hermes.';
+    }
+    return { ok: restarted, steps, next };
   }
 }
