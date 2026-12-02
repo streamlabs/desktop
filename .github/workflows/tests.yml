@@ -47,10 +47,38 @@ jobs:
       has-testable-changes: ${{ steps.filter.outputs.src }}
       has-dependency-changes: ${{ steps.filter.outputs.deps }}
 
+  # Frontend tests are expensive, so for a stack of PRs (each PR's base is the previous PR's
+  # head branch) only the top PR runs them. A PR is the top of its stack when no open PR is
+  # based on its head branch. Rebasing a stack pushes every branch and re-evaluates each PR,
+  # so a PR stacked on a previous "top" demotes it. Lower PRs still run ESLint.
+  stack-top:
+    name: 'Detect Top of PR Stack'
+    runs-on: ubuntu-latest
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            echo "is-top=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          children=$(gh api --paginate "repos/$REPO/pulls?state=open&base=$HEAD_REF" --jq '.[].number')
+          if [ -z "$children" ]; then
+            echo "is-top=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Not the top of the stack. Open PRs based on $HEAD_REF: $(echo $children | tr '\n' ' ')"
+            echo "is-top=false" >> "$GITHUB_OUTPUT"
+          fi
+    outputs:
+      is-top: ${{ steps.check.outputs.is-top }}
+
   prepare-frontend-tests:
     name: 'Prepare Frontend Tests'
-    needs: testable-changes
-    if: needs.testable-changes.outputs.has-testable-changes == 'true' || needs.testable-changes.outputs.has-dependency-changes == 'true' || github.event_name == 'push'
+    needs: [testable-changes, stack-top]
+    if: needs.stack-top.outputs.is-top == 'true' && (needs.testable-changes.outputs.has-testable-changes == 'true' || needs.testable-changes.outputs.has-dependency-changes == 'true' || github.event_name == 'push')
     runs-on: windows-2022
     timeout-minutes: 80
     steps:
@@ -298,7 +326,7 @@ jobs:
     if: always()
     # Note: every required job in this workflow must be accounted in the results collation
     # to work properly as a required check
-    needs: [testable-changes, prepare-frontend-tests, verify-binary, test, es-lint-strict-nulls]
+    needs: [testable-changes, stack-top, prepare-frontend-tests, verify-binary, test, es-lint-strict-nulls]
     runs-on: ubuntu-latest
     steps:
       - name: 'Check CI Results'
