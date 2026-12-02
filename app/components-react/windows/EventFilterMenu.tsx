@@ -71,6 +71,8 @@ export default function EventFilterMenu() {
             <div className={styles.monthsInput} data-testid="min-months">
               <NumberInput
                 name="filter_subscription_minimum_months"
+                // production updates the filter while typing, not on blur
+                uncontrolled={false}
                 value={minMonthsFilter.value as number}
                 min={1}
                 max={120}

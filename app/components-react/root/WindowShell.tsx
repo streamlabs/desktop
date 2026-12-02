@@ -139,7 +139,10 @@ function ChildWindow() {
 
   function setWindowTitle() {
     const current = stackRef.current[stackRef.current.length - 1];
-    if (current) remote.getCurrentWindow().setTitle(current.title as string);
+    // A window opened without a title keeps the current one (production's call failed silently)
+    if (current && typeof current.title === 'string') {
+      remote.getCurrentWindow().setTitle(current.title);
+    }
   }
 
   function addResizeListener() {

@@ -251,8 +251,8 @@ export abstract class RpcApi extends Service {
       if (item && item instanceof RealmObject) {
         return {
           _type: 'REALM_OBJECT',
-          resourceId: responsePayload.idString,
-          realmType: responsePayload.schema.name,
+          resourceId: item.idString,
+          realmType: item.schema.name,
           // TODO: Compact mode?
         };
       }

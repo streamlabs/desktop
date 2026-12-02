@@ -12,7 +12,7 @@ import {
   readDataValueByLabel,
   readToggleByLabel,
   restoreServerSettings,
-  selectListByLabel,
+  searchAndSelectListByLabel,
   toggleByLabel,
   toggleNearText,
   waitForLabel,
@@ -97,7 +97,7 @@ test('Poll change settings across tabs and reopen', async t => {
 
   // tab: Font Settings (list)
   await clickText('Font Settings');
-  await selectListByLabel('Font', font);
+  await searchAndSelectListByLabel('Font', font);
   await waitForServerSettings(PATH, user.apiToken, s => s.font === font);
 
   // tab: Bar Settings (bool)

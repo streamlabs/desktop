@@ -6,6 +6,7 @@ import {
   focusChild,
   focusMain,
   focusWindow,
+  getClient,
   select,
   waitForDisplayed,
 } from '../../helpers/modules/core';
@@ -68,10 +69,18 @@ test('FFZ settings window opens from Appearance settings and closes cleanly', as
   t.true(await openFFZSettingsFromAppearance(), 'FFZ window is opened');
   t.true(await isFFZWindowOpen());
 
-  // the window hosts the FrankerFaceZ webview that uses the session of the logged in account
+  // the window hosts the FrankerFaceZ webview that uses the session partition of the account.
+  // Only accounts that logged in through the OAuth window have one (pool test accounts don't),
+  // in that case the webview has no partition attribute.
   const $webview = await select('webview');
   await $webview.waitForExist({ timeout: 15000 });
-  t.truthy(await $webview.getAttribute('partition'), 'webview uses the partition of the account');
+  const partition = await $webview.getAttribute('partition');
+  await focusWindow('worker');
+  const expectedPartition = await getClient().execute(
+    () => (window as any).servicesManager.getResource('UserService').state.auth?.partition || null,
+  );
+  t.is(partition, expectedPartition, 'webview uses the partition of the account');
+  t.true(await focusFFZWindow());
 
   const windows = await getWindowsService();
   t.is(windows.state[FFZ_WINDOW_ID].componentName, 'FFZSettings');

@@ -195,6 +195,8 @@ export default function StreamlabelProperties(p: IProps) {
         return (
           <TextInput
             key={key}
+            // production saves while typing, not on blur
+            uncontrolled={false}
             label={TEMPLATE_LABELS[key]()}
             extra={tokens(key)}
             value={settings[key] as string}
@@ -205,6 +207,7 @@ export default function StreamlabelProperties(p: IProps) {
         return (
           <TextInput
             key={key}
+            uncontrolled={false}
             label={$t('Item Limit')}
             value={settings.limit != null ? String(settings.limit) : ''}
             onChange={val => setValue('limit', val as any)}
@@ -214,6 +217,7 @@ export default function StreamlabelProperties(p: IProps) {
         return (
           <NumberInput
             key={key}
+            uncontrolled={false}
             label={$t('Duration')}
             value={settings.duration}
             step={1}

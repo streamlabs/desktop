@@ -119,7 +119,10 @@ export async function getTextByLabel(label: string): Promise<string> {
 async function getToggleByLabel(label: string) {
   await waitForLabel(label);
   const $group = await select(groupSelector(label, `.//${TOGGLE}`));
-  return $group.$(`.//${TOGGLE}`);
+  const $toggle = await $group.$(`.//${TOGGLE}`);
+  // a `data-type="toggle"` wrapper contains the real switch, clicking its center can miss it
+  const $inner = await $toggle.$('.//*[@type="checkbox" or @role="switch"]');
+  return (await $inner.isExisting()) ? $inner : $toggle;
 }
 
 /** Click a checkbox / switch next to the given label */
@@ -173,6 +176,21 @@ export async function selectListByLabel(label: string, option: string, byText = 
   const selector = byText
     ? `//*[@role="option"][normalize-space(.)=${lit(option)}]`
     : `[data-option-value="${option}"]`;
+  await waitForDisplayed(selector, { timeout: 10000 });
+  await click(selector);
+  await sleep(300);
+}
+
+/**
+ * Like `selectListByLabel`, but types the option into the search box first. Long lists
+ * (e.g. font families) only render the visible options, so a far option isn't in the DOM yet.
+ */
+export async function searchAndSelectListByLabel(label: string, option: string) {
+  const $list = await getListRootByLabel(label);
+  await click($list);
+  const $search = await $list.$('.//input[contains(@class, "ant-select-selection-search-input")]');
+  await $search.setValue(option);
+  const selector = `[data-option-value="${option}"]`;
   await waitForDisplayed(selector, { timeout: 10000 });
   await click(selector);
   await sleep(300);
@@ -261,7 +279,7 @@ export async function waitForServerSettings(
     await sleep(1500);
   }
   throw new Error(
-    `Backend settings of ${path} did not reach the expected state, last: ${JSON.stringify(
+    `Backend settings of ${path} did not reach the expected state (${predicate}), last: ${JSON.stringify(
       data?.settings,
     ).slice(0, 500)}`,
   );

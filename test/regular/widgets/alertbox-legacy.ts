@@ -1,7 +1,7 @@
 import { test, useWebdriver } from '../../helpers/webdriver';
 import { ITestUser, logIn } from '../../helpers/webdriver/user';
 import { getApiClient } from '../../helpers/api-client';
-import { focusChild } from '../../helpers/modules/core';
+import { click, focusChild } from '../../helpers/modules/core';
 import type { SourcesService } from '../../../app/services/sources';
 import {
   clickText,
@@ -40,6 +40,36 @@ interface ICustomizationApi {
 async function getCustomizationService() {
   const api = await getApiClient();
   return api.getResource<ICustomizationApi>('CustomizationService');
+}
+
+/**
+ * The fetched AlertBox settings keep these times in ms, but the save endpoint takes them in seconds
+ * (AlertBoxService divides them on fetch and doesn't multiply them on save). Each key has the max
+ * of its input, in ms.
+ */
+const SECONDS_ON_SAVE: [RegExp, number][] = [
+  [/^alert_delay$/, 30000],
+  [/^moderation_delay$/, 600000],
+  [/^interrupt_mode_delay$/, 20000],
+  [/_alert_duration$/, 300000],
+  [/_text_delay$/, 60000],
+  [/_max_gif_duration$/, 300000],
+];
+
+/**
+ * Converts the fetched settings to the units of the save endpoint. A value above the max was
+ * saved in ms before (multiplied by 1000 on the backend), it is divided back first.
+ */
+function alertBoxSettingsForSave(fetched: any) {
+  const settings = { ...fetched };
+  Object.keys(settings).forEach(key => {
+    const rule = SECONDS_ON_SAVE.find(([pattern]) => pattern.test(key));
+    if (!rule || typeof settings[key] !== 'number' || settings[key] <= 0) return;
+    let ms = settings[key];
+    while (ms > rule[1]) ms = ms / 1000;
+    settings[key] = Math.floor(ms / 1000);
+  });
+  return settings;
 }
 
 async function isLegacyAlertboxEnabled() {
@@ -84,7 +114,9 @@ test('Legacy AlertBox global settings and message template', async t => {
   const initialData = await waitForServerSettings(PATH, user.apiToken, () => true);
   const before = initialData.settings;
   // restore the shared account even when the test fails
-  t.teardown(() => restoreServerSettings(PATH, user.apiToken, initialData.settings));
+  t.teardown(() =>
+    restoreServerSettings(PATH, user.apiToken, alertBoxSettingsForSave(initialData.settings)),
+  );
 
   // General Settings: Alert Parries (bool)
   await waitForLabel('Alert Parries');
@@ -150,8 +182,8 @@ test('Switch between the legacy and the new AlertBox UI in both directions', asy
   await waitForText(NEW_UI_MARKER, 40000);
   t.false(await isTextDisplayed(LEGACY_UI_MARKER));
 
-  // 3. new -> legacy
-  await clickText(NEW_UI_MARKER);
+  // 3. new -> legacy (only the "Click here" link of the info box switches)
+  await click(`//span[contains(., "${NEW_UI_MARKER}")]/a`);
   t.true(await waitForLegacyAlertboxFlag(true), 'legacyAlertbox is enabled after switching back');
   await focusChild();
   await waitForText(LEGACY_UI_MARKER, 40000);

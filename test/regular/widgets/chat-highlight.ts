@@ -11,7 +11,7 @@ import {
   readColorByLabel,
   readDataValueByLabel,
   restoreServerSettings,
-  selectListByLabel,
+  searchAndSelectListByLabel,
   waitForLabel,
   waitForServerSettings,
   WIDGET_SERVER_PATH,
@@ -84,7 +84,7 @@ test('Chat Highlight change settings and reopen', async t => {
   const font = before.font_family === 'Roboto' ? 'Open Sans' : 'Roboto';
 
   // tab: Highlight Settings (list)
-  await selectListByLabel('Font Family', font);
+  await searchAndSelectListByLabel('Font Family', font);
   await waitForServerSettings(PATH, user.apiToken, s => s.font_family === font);
 
   // reopen and verify the form shows the saved values

@@ -157,7 +157,14 @@ export function FormInput(p: {
 
     case 'text':
       return (
-        <TextInput {...common} value={p.value} placeholder={m.placeholder} onChange={p.onChange} />
+        <TextInput
+          {...common}
+          // production emits on every keystroke (the settings save is debounced), not on blur
+          uncontrolled={false}
+          value={p.value}
+          placeholder={m.placeholder}
+          onChange={p.onChange}
+        />
       );
 
     case 'textArea':

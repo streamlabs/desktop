@@ -144,7 +144,7 @@ test('Stream label properties: change the label type', async t => {
   t.true((await $list.getText()).includes(first.label));
 
   // select another label type
-  await selectListByLabel('Label Type', second.label, true);
+  await selectListByLabel('Label Type', second.name);
   t.true(
     await waitFor(() => source.getPropertiesManagerSettings().statname === second.name),
     'label type is saved in the properties manager settings',
