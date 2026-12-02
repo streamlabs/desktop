@@ -123,9 +123,10 @@ export function AiAgentsSettings() {
                   {s.detail && <span style={{ opacity: 0.7 }}> ({s.detail})</span>}
                 </div>
               ))}
-              {result.ok && result.next && (
+              {result.next && (
                 <p style={{ marginTop: 12, fontWeight: 'bold' }}>
-                  {$t('Done.')} {result.next}
+                  {result.ok && `${$t('Done.')} `}
+                  {result.next}
                 </p>
               )}
             </div>
