@@ -14,6 +14,7 @@ interface DisplayProps {
   drawUI?: boolean;
   renderingMode?: number;
   onOutputResize?: (region: IRectangle) => void;
+  onDisplayLifecycle?: (name: string, attached: boolean) => void;
   clickHandler?: (event: React.MouseEvent) => void;
   style?: React.CSSProperties;
   type?: TDisplayType;
@@ -85,12 +86,16 @@ export default function Display(props: DisplayProps) {
       type: p.type,
     });
     obsDisplay.current.setShoulddrawUI(p.drawUI);
+    p.onDisplayLifecycle?.(displayId, true);
     obsDisplay.current.onOutputResize(region => p.onOutputResize(region));
     if (displayEl.current) obsDisplay.current.trackElement(displayEl.current);
   }
 
   function destroyDisplay() {
-    if (obsDisplay.current) obsDisplay.current.destroy();
+    if (obsDisplay.current) {
+      p.onDisplayLifecycle?.(obsDisplay.current.name, false);
+      obsDisplay.current.destroy();
+    }
     obsDisplay.current = null;
   }
 

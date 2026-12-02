@@ -1,6 +1,10 @@
 import { StatefulService } from 'services';
 import clamp from 'lodash/clamp';
 import { DragHandler } from 'util/DragHandler';
+import { snapResizeAxis, touchesCanvasGuide } from 'util/editor-snapping';
+import { readEditorGeometry } from 'util/editor-geometry';
+import { SettingsService } from 'services/settings';
+import * as obs from '../../obs-api';
 import { Inject } from 'services/core/injector';
 import { Scene, SceneItem, ScenesService, TSceneNode } from 'services/scenes';
 import { EditMenu } from 'util/menus/EditMenu';
@@ -8,7 +12,7 @@ import { AnchorPoint, AnchorPositions, ScalableRectangle } from 'util/ScalableRe
 import { WindowsService } from 'services/windows';
 import { SelectionService, Selection } from 'services/selection';
 import { CustomizationService } from 'services/customization';
-import { v2 } from '../util/vec2';
+
 import { EditorCommandsService } from 'services/editor-commands';
 import { mutation } from './core';
 import { byOS, OS } from 'util/operating-systems';
@@ -56,8 +60,12 @@ export interface IMouseEvent {
   display: TDisplayType;
 }
 
+// RPC discovers service methods by their string keys. Guide writes belong to the active gesture.
+const setSnapGuides = Symbol('setSnapGuides');
+
 export class EditorService extends StatefulService<IEditorServiceState> {
   @Inject() private scenesService: ScenesService;
+  @Inject() private settingsService: SettingsService;
   @Inject() private windowsService: WindowsService;
   @Inject() private selectionService: SelectionService;
   @Inject() private customizationService: CustomizationService;
@@ -107,6 +115,38 @@ export class EditorService extends StatefulService<IEditorServiceState> {
   canDrag = true;
 
   messageActive = false;
+
+  private editorDisplays: Partial<Record<TDisplayType, string>> = {};
+  private gestureDisplay?: TDisplayType;
+  private measureResize = false;
+  private lastGuides: { x?: number; y?: number } = {};
+
+  registerEditorDisplay(display: TDisplayType, name: string, attached: boolean) {
+    if (!attached && this.editorDisplays[display] !== name) return;
+    if (this.gestureDisplay === display) this.cancelGesture();
+    if (attached) this.editorDisplays[display] = name;
+    else delete this.editorDisplays[display];
+  }
+
+  private [setSnapGuides](display: TDisplayType, x?: number, y?: number) {
+    if (x === this.lastGuides.x && y === this.lastGuides.y) return;
+    const name = this.editorDisplays[display];
+    if (name) obs.NodeObs.OBS_content_setSnapGuides?.(name, x ?? null, y ?? null);
+    this.lastGuides = { x, y };
+  }
+
+  cancelGesture() {
+    this.canDrag = true;
+    if (!this.gestureDisplay) return;
+    this[setSnapGuides](this.gestureDisplay);
+    this.gestureDisplay = undefined;
+    this.dragHandler = null;
+    this.resizeRegion = null;
+    this.isCropping = false;
+    this.SET_CHANGING_POSITION_IN_PROGRESS(false);
+    this.positionUpdateFinished.next();
+    this.tcpServerService.startRequestsHandling();
+  }
 
   handleOutputResize(region: IRectangle, display: TDisplayType) {
     this.renderedWidths[display] = region.width;
@@ -163,6 +203,7 @@ export class EditorService extends StatefulService<IEditorServiceState> {
     const dragHandler = new DragHandler(
       event,
       {
+        setGuides: (x, y) => this[setSnapGuides](event.display, x, y),
         displaySize: {
           x: this.renderedWidths[event.display],
           y: this.renderedHeights[event.display],
@@ -175,12 +216,32 @@ export class EditorService extends StatefulService<IEditorServiceState> {
       draggedSource,
     );
 
+    if (!dragHandler.valid) return;
+    this.gestureDisplay = event.display;
     this.dragHandler = dragHandler;
     this.SET_CHANGING_POSITION_IN_PROGRESS(true);
     this.tcpServerService.stopRequestsHandling(false);
   }
 
   startResizing(event: IMouseEvent, region: IResizeRegion) {
+    const selection = this.selectionService.views.globalSelection;
+    this.measureResize = false;
+    if (!event.altKey && this.settingsService.views.values.General.SnappingEnabled) {
+      const geometry = readEditorGeometry(selection, event.display);
+      this.measureResize = selection.getItems(event.display).some(item => {
+        const box = geometry.selected.get(item.id);
+        if (!box) return false;
+        const expected = item.getBoundingRect();
+        return (
+          item.transform.rotation % 90 !== 0 ||
+          Math.abs(box.width - expected.width) > 0.01 ||
+          Math.abs(box.height - expected.height) > 0.01 ||
+          Math.abs(box.x - expected.x) > 0.01 ||
+          Math.abs(box.y - expected.y) > 0.01
+        );
+      });
+    }
+    this.gestureDisplay = event.display;
     this.resizeRegion = region;
     this.currentX = event.pageX;
     this.currentY = event.pageY;
@@ -256,21 +317,13 @@ export class EditorService extends StatefulService<IEditorServiceState> {
       }
     }
 
-    this.dragHandler = null;
-    this.resizeRegion = null;
-
-    this.isCropping = false;
-    this.SET_CHANGING_POSITION_IN_PROGRESS(false);
-    this.positionUpdateFinished.next();
-    this.tcpServerService.startRequestsHandling();
-
+    this.cancelGesture();
     this.updateCursor(event);
   }
 
   handleMouseEnter(event: IMouseEvent) {
     if (event.buttons !== 1) {
-      this.dragHandler = null;
-      this.resizeRegion = null;
+      this.cancelGesture();
     }
   }
 
@@ -282,7 +335,12 @@ export class EditorService extends StatefulService<IEditorServiceState> {
 
     const converted = this.convertScalarToBaseSpace(mousePosX, mousePosY, event.display);
 
+    if (this.gestureDisplay && !event.buttons) this.cancelGesture();
     if (this.resizeRegion) {
+      if (event.display !== this.gestureDisplay) {
+        this[setSnapGuides](this.gestureDisplay);
+        return;
+      }
       const name = this.resizeRegion.name;
 
       // We choose an anchor point opposite the resize region
@@ -307,7 +365,7 @@ export class EditorService extends StatefulService<IEditorServiceState> {
       if (this.isCropping) {
         this.crop(converted.x, converted.y, options, event.display);
       } else {
-        this.resize(converted.x, converted.y, options, event.display);
+        this.resize(converted.x, converted.y, options, event.display, event.ctrlKey);
       }
     } else if (this.dragHandler) {
       // returns true if the drag handler is stopped to show error message
@@ -398,76 +456,111 @@ export class EditorService extends StatefulService<IEditorServiceState> {
     y: number,
     options: IResizeOptions,
     display: TDisplayType,
+    bypassSnapping = false,
   ) {
-    // Set defaults
-    const opts = {
-      lockRatio: true,
-      lockX: false,
-      lockY: false,
-      ...options,
-    };
-
-    let scaleXDelta = 1;
-    let scaleYDelta = 1;
-    const rect = this.selectionService.views.globalSelection.getBoundingRect(display);
-    if (!rect) {
-      // the source has been unselected/removed
+    const selection = this.selectionService.views.globalSelection;
+    let rect = selection.getBoundingRect(display);
+    if (!rect || !rect.width || !rect.height) {
+      this[setSnapGuides](display);
       return;
     }
-    const anchorPosition = rect.getOffsetFromOrigin(AnchorPositions[opts.anchor]);
-
-    // resizeRegion is opposite the anchor point
-    const oppositePointsMap = { 0: 1, 0.5: 0.5, 1: 0 };
-    const resizeRegionPosition = v2(
-      // TODO: index
-      // @ts-ignore
-      oppositePointsMap[AnchorPositions[opts.anchor].x],
-      // TODO: index
-      // @ts-ignore
-      oppositePointsMap[AnchorPositions[opts.anchor].y],
-    );
-
-    // represents the direction of resizing
-    const scaleVector = resizeRegionPosition.sub(v2(AnchorPositions[opts.anchor]));
-
-    if (scaleVector.x && !opts.lockX) {
-      const newWidth = Math.abs(x - anchorPosition.x);
-      scaleXDelta = newWidth / rect.width;
+    const origin = AnchorPositions[options.anchor];
+    let anchorPosition = rect.getOffsetFromOrigin(origin);
+    const moveX = origin.x !== 0.5 && !options.lockX;
+    const moveY = origin.y !== 0.5 && !options.lockY;
+    let scaleXDelta = moveX ? Math.abs(x - anchorPosition.x) / rect.width : 1;
+    let scaleYDelta = moveY ? Math.abs(y - anchorPosition.y) / rect.height : 1;
+    if (options.lockRatio) {
+      const scale =
+        moveX && moveY ? Math.max(scaleXDelta, scaleYDelta) : moveX ? scaleXDelta : scaleYDelta;
+      scaleXDelta = scaleYDelta = scale;
     }
 
-    if (scaleVector.y && !opts.lockY) {
-      const newHeight = Math.abs(y - anchorPosition.y);
-      scaleYDelta = newHeight / rect.height;
-    }
-
-    // preserve aspect ratio
-    if (opts.lockRatio) {
-      // if AnchorPoint is corner point
-      if (
-        [
-          AnchorPoint.SouthEast,
-          AnchorPoint.SouthWest,
-          AnchorPoint.NorthEast,
-          AnchorPoint.NorthWest,
-        ].includes(opts.anchor)
-      ) {
-        scaleYDelta = scaleXDelta = Math.max(scaleXDelta, scaleYDelta);
-      } else if (scaleVector.x) {
-        // if changing width
-        scaleYDelta = scaleXDelta;
-      } else {
-        // if changing height
-        scaleXDelta = scaleYDelta;
+    const settings = this.settingsService.views.values.General;
+    const snapping =
+      settings.SnappingEnabled &&
+      !bypassSnapping &&
+      (settings.ScreenSnapping || settings.CenterSnapping);
+    // Free stretching a rotated rectangle changes both world-space extents. Measure
+    // the rendered result before applying a small correction around the opposite handle.
+    const measure = this.measureResize && snapping;
+    if (measure) {
+      this.editorCommandsService.executeCommand(
+        'ResizeItemsCommand',
+        selection,
+        { x: scaleXDelta, y: scaleYDelta },
+        origin,
+        display,
+      );
+      rect = readEditorGeometry(selection, display).bounds;
+      if (!rect) {
+        this[setSnapGuides](display);
+        return;
       }
+      anchorPosition = rect.getOffsetFromOrigin(origin);
+      scaleXDelta = scaleYDelta = 1;
     }
-
-    this.editorCommandsService.executeCommand(
-      'ResizeItemsCommand',
-      this.selectionService.views.globalSelection,
-      { x: scaleXDelta, y: scaleYDelta },
-      AnchorPositions[opts.anchor],
-      display,
-    );
+    let guideX: number | undefined;
+    let guideY: number | undefined;
+    if (snapping) {
+      const factor = byOS({
+        [OS.Windows]: this.windowsService.state.main.scaleFactor,
+        [OS.Mac]: 1,
+      });
+      const { baseWidth, baseHeight } = this.baseResolutions[display];
+      const distance = settings.SnapDistance * factor;
+      const sx = snapResizeAxis(
+        anchorPosition.x,
+        origin.x,
+        rect.width,
+        scaleXDelta,
+        baseWidth,
+        (distance * baseWidth) / this.renderedWidths[display],
+        settings,
+      );
+      const sy = snapResizeAxis(
+        anchorPosition.y,
+        origin.y,
+        rect.height,
+        scaleYDelta,
+        baseHeight,
+        (distance * baseHeight) / this.renderedHeights[display],
+        settings,
+      );
+      if ((options.lockRatio || measure) && (sx || sy)) {
+        const closest =
+          sx && sy
+            ? Math.abs(sx.scale - scaleXDelta) <= Math.abs(sy.scale - scaleYDelta)
+              ? sx
+              : sy
+            : sx || sy;
+        scaleXDelta = scaleYDelta = closest.scale;
+      } else {
+        scaleXDelta = sx?.scale ?? scaleXDelta;
+        scaleYDelta = sy?.scale ?? scaleYDelta;
+      }
+      if (sx && Math.abs(sx.scale - scaleXDelta) * rect.width < 0.01) guideX = sx.guide;
+      if (sy && Math.abs(sy.scale - scaleYDelta) * rect.height < 0.01) guideY = sy.guide;
+    }
+    if (!measure || scaleXDelta !== 1 || scaleYDelta !== 1) {
+      this.editorCommandsService.executeCommand(
+        'ResizeItemsCommand',
+        selection,
+        { x: scaleXDelta, y: scaleYDelta },
+        origin,
+        display,
+        measure ? anchorPosition : undefined,
+      );
+    }
+    if (measure && (guideX !== undefined || guideY !== undefined)) {
+      const actual = readEditorGeometry(selection, display).bounds;
+      const { baseWidth, baseHeight } = this.baseResolutions[display];
+      if (!actual || !touchesCanvasGuide(actual.x, actual.width, baseWidth, guideX))
+        guideX = undefined;
+      if (!actual || !touchesCanvasGuide(actual.y, actual.height, baseHeight, guideY))
+        guideY = undefined;
+    }
+    this[setSnapGuides](display, guideX, guideY);
   }
 
   updateCursor(event: IMouseEvent) {
@@ -586,7 +679,7 @@ export class EditorService extends StatefulService<IEditorServiceState> {
    * @returns Boolean representing if the mouse is over the source
    */
   isOverSource(event: IMouseEvent, source: SceneItem) {
-    if (event.display !== source.display) {
+    if (event.display !== source.display || !source.visible) {
       return false;
     }
 
@@ -682,7 +775,7 @@ export class EditorService extends StatefulService<IEditorServiceState> {
     const scene = this.scenesService.views.activeScene;
     if (scene) {
       return scene.getItems().filter(source => {
-        return source.isVisualSource;
+        return source.isVisualSource && source.visible;
       });
     }
 

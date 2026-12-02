@@ -11,7 +11,7 @@ export function createEditorMouseMoveDispatcher(
   let moveInFlight = false;
   let pendingEvent: IMouseEvent | undefined;
 
-  return async function dispatchMouseMove(event: IMouseEvent): Promise<void> {
+  async function dispatchMouseMove(event: IMouseEvent): Promise<void> {
     const snapshot = { ...event };
     if (moveInFlight) {
       pendingEvent = snapshot;
@@ -35,5 +35,10 @@ export function createEditorMouseMoveDispatcher(
     } finally {
       moveInFlight = false;
     }
-  };
+  }
+  return Object.assign(dispatchMouseMove, {
+    clearPending: () => {
+      pendingEvent = undefined;
+    },
+  });
 }

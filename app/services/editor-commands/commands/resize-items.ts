@@ -9,6 +9,7 @@ export class ResizeItemsCommand extends ModifyTransformCommand {
     private deltaScale: IVec2,
     private origin: IVec2,
     protected display?: TDisplayType,
+    private fixedPoint?: IVec2,
   ) {
     super(selection, display);
   }
@@ -23,7 +24,11 @@ export class ResizeItemsCommand extends ModifyTransformCommand {
    * but only the nodes in the display where the mouse event originated should be transformed
    */
   modifyTransform() {
-    if (this.display) {
+    if (this.fixedPoint) {
+      this.selection
+        .getItems(this.display)
+        .forEach(item => item.scaleWithOffset(this.deltaScale, this.fixedPoint));
+    } else if (this.display) {
       const filteredItems = this.selection.getItems(this.display);
       const filteredSelection = new Selection(this.selection.sceneId, filteredItems);
       filteredSelection.scale(this.deltaScale, this.origin);

@@ -63,6 +63,25 @@ test('Editor mouse moves coalesce to the newest canvas and coordinate snapshot',
   t.deepEqual(received, [first, expectedLatest, next], 'the successful drain releases the gate');
 });
 
+test('Releasing the mouse discards the queued drag before another gesture starts', async t => {
+  const inFlight = deferred();
+  const received: number[] = [];
+  const dispatch = createEditorMouseMoveDispatcher(
+    async event => {
+      received.push(event.pageX);
+      if (event.pageX === 10) await inFlight.promise;
+    },
+    error => t.fail(String(error)),
+  );
+  const drained = dispatch(mouseMove('horizontal', 10));
+  await dispatch(mouseMove('horizontal', 20));
+  dispatch.clearPending();
+  inFlight.resolve();
+  await drained;
+  await dispatch(mouseMove('vertical', 30));
+  t.deepEqual(received, [10, 30]);
+});
+
 test('A rejected editor move drops stale pending moves and permits another scene and canvas', async t => {
   const firstResponse = deferred();
   const failure = new Error('Worker could not construct the folder drag rectangle');

@@ -169,20 +169,31 @@ export default function StudioEditor() {
         }
       },
       (error, event) => {
+        cancelDrag();
         console.error('Failed to handle editor mouse move', error, { display: event.display });
       },
     );
 
+    let pressed = false;
+    function cancelDrag() {
+      dispatchMouseMove.clearPending();
+      if (pressed) EditorService.actions.cancelGesture();
+      pressed = false;
+    }
     return {
+      cancelDrag,
       onOutputResize(rect: IRectangle, display: TDisplayType) {
         EditorService.actions.handleOutputResize(rect, display);
       },
 
       onMouseDown(event: React.MouseEvent, display: TDisplayType) {
+        pressed = event.button === 0;
         EditorService.actions.handleMouseDown(getMouseEvent(event, display));
       },
 
       onMouseUp(event: React.MouseEvent, display: TDisplayType) {
+        pressed = false;
+        dispatchMouseMove.clearPending();
         EditorService.actions.handleMouseUp(getMouseEvent(event, display));
       },
 
@@ -207,6 +218,16 @@ export default function StudioEditor() {
       },
     };
   }, []);
+
+  useEffect(() => {
+    window.addEventListener('blur', eventHandlers.cancelDrag);
+    window.addEventListener('mouseup', eventHandlers.cancelDrag);
+    return () => {
+      window.removeEventListener('blur', eventHandlers.cancelDrag);
+      window.removeEventListener('mouseup', eventHandlers.cancelDrag);
+      eventHandlers.cancelDrag();
+    };
+  }, [eventHandlers, v.activeSceneId]);
 
   /**
    * Show error message in dual output mode when the user
@@ -255,6 +276,9 @@ export default function StudioEditor() {
               >
                 <Display
                   id="horizontal-display"
+                  onDisplayLifecycle={(name, attached) =>
+                    EditorService.actions.registerEditorDisplay('horizontal', name, attached)
+                  }
                   type="horizontal"
                   drawUI={true}
                   paddingSize={10}
@@ -287,6 +311,9 @@ export default function StudioEditor() {
               >
                 <Display
                   id="vertical-display"
+                  onDisplayLifecycle={(name, attached) =>
+                    EditorService.actions.registerEditorDisplay('vertical', name, attached)
+                  }
                   type="vertical"
                   drawUI={true}
                   paddingSize={10}

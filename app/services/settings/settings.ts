@@ -372,7 +372,6 @@ export class SettingsService extends StatefulService<ISettingsServiceState> {
     const DENY_LIST_NAMES = [
       'SysTrayMinimizeToTray',
       'SysTrayEnabled',
-      'CenterSnapping',
       'HideProjectorCursor',
       'ProjectorAlwaysOnTop',
       'SaveProjectors',
