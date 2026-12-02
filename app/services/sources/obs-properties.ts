@@ -130,12 +130,13 @@ function parsePathFilters(filterStr: string): IElectronOpenDialogFilter[] {
   }
 
   return filters.map(filter => {
-    const match = filter.match(/^(.*)\((.*)\)$/);
+    // filters are always `Description (*.ext ...)`
+    const match = filter.match(/^(.*)\((.*)\)$/)!;
     const desc = match[1].replace(/^\s+/, '').replace(/\s+$/, '');
     let types = match[2].split(' ');
 
     types = types.map(type => {
-      return type.match(/^\*\.(.+)$/)[1];
+      return type.match(/^\*\.(.+)$/)![1];
     });
 
     // This is the format that electron file dialogs use
@@ -166,7 +167,7 @@ export function obsValuesToInputValues(
 
   for (const obsProp of obsProps) {
     let prop = { ...obsProp } as IObsInput<TObsValue>;
-    let valueObject: Dictionary<any>;
+    let valueObject!: Dictionary<any>;
     let obsValue = obsProp.currentValue;
 
     if (options.valueGetter) {
@@ -302,7 +303,7 @@ export function inputValuesToObsValues(
   return obsProps;
 }
 
-export function getPropertiesFormData(obsSource: obs.ISource): TObsFormData {
+export function getPropertiesFormData(obsSource: obs.ISource): TObsFormData | null {
   const formData: TObsFormData = [];
   const obsProps = obsSource.properties;
   const obsSettings = obsSource.settings;
@@ -312,7 +313,7 @@ export function getPropertiesFormData(obsSource: obs.ISource): TObsFormData {
 
   let obsProp = obsProps.first();
   do {
-    let obsType: TObsType;
+    let obsType!: TObsType;
 
     switch (obsProp.type) {
       case obs.EPropertyType.Boolean:
@@ -421,10 +422,10 @@ export function getPropertiesFormData(obsSource: obs.ISource): TObsFormData {
 export function setPropertiesFormData(
   obsSource: obs.ISource,
   form: TObsFormData,
-): Dictionary<TObsValue> {
+): Dictionary<TObsValue> | undefined {
   const buttons: IObsInput<boolean>[] = [];
   const formInputs: IObsInput<TObsValue>[] = [];
-  let properties = null;
+  let properties: obs.IProperties | null = null;
 
   form.forEach(item => {
     if (item.type === 'OBS_PROPERTY_BUTTON') {
@@ -439,7 +440,7 @@ export function setPropertiesFormData(
   if (buttons.length !== 0) properties = obsSource.properties;
 
   for (const button of buttons) {
-    const obsButtonProp = properties.get(button.name) as obs.IButtonProperty;
+    const obsButtonProp = properties!.get(button.name) as obs.IButtonProperty;
     obsButtonProp.buttonClicked(obsSource);
   }
 
@@ -448,7 +449,7 @@ export function setPropertiesFormData(
     settings[property.name] = property.value;
 
     if (property.type === 'OBS_PROPERTY_FONT') {
-      settings['custom_font'] = (property.value as IObsFont).path;
+      settings['custom_font'] = (property.value as IObsFont).path as TObsValue;
       delete (settings[property.name] as IObsFont).path;
     }
   });
@@ -459,7 +460,8 @@ export function setPropertiesFormData(
   obsSource.update(settings);
 
   // validate list-inputs and update properties again if some of list inputs are invalid
-  const updatedFormData = getPropertiesFormData(obsSource);
+  // the source was just updated, so it has properties
+  const updatedFormData = getPropertiesFormData(obsSource)!;
   let needUpdatePropsAgain = false;
   updatedFormData.forEach(prop => {
     if (prop.type !== 'OBS_PROPERTY_LIST') return;
@@ -475,6 +477,6 @@ export function setPropertiesFormData(
     needUpdatePropsAgain = true;
     listProp.value = listProp.options[0].value;
   });
-  if (needUpdatePropsAgain) settings = setPropertiesFormData(obsSource, updatedFormData);
+  if (needUpdatePropsAgain) settings = setPropertiesFormData(obsSource, updatedFormData)!;
   return settings;
 }
