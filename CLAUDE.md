@@ -6,9 +6,8 @@ change touches the window/service/state/IPC model).
 
 This is **Streamlabs Desktop** (`slobs-client`): an Electron live‑streaming app
 built on OBS. Large, old, and mid‑migration from Vuex → Realm/React for state (the
-UI is React; the Vue → React UI migration is done, see `docs/vue-removal-plan.md`),
-with several non‑obvious invariants. Read the
-relevant service before editing it; prefer targeted reads over broad assumptions.
+UI is fully React), with several non‑obvious invariants. Read the relevant service
+before editing it; prefer targeted reads over broad assumptions.
 
 ## Commands
 
