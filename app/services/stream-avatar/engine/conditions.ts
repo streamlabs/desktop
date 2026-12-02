@@ -117,6 +117,7 @@ export const ALERT_ROUTES: Record<string, AlertRoute> = {
   'facebook.support': route('facebook', 'support'),
   'facebook.support_gift': route('facebook', 'supportGifter'),
   'facebook.follower_streak': route('facebook', 'follow'),
+  'facebook.support_streak': route('facebook', 'support'),
 
   // TikTok
   'tiktok.follow': route('tiktok', 'follow'),
@@ -824,6 +825,7 @@ export type ConditionPropsMap = {
   'facebook.support': AlertProps;
   'facebook.support_gift': AlertProps;
   'facebook.follower_streak': AlertProps;
+  'facebook.support_streak': AlertProps;
 
   // Stream events: TikTok
   'tiktok.follow': {};
@@ -1873,6 +1875,11 @@ const perGameConditions = () =>
       label: $t('Follower Streak'),
       properties: { condition: streakCondition() },
       evaluate: onAlert('facebook.follower_streak'),
+    },
+    'facebook.support_streak': {
+      label: $t('Supporter Streak'),
+      properties: { condition: streakCondition() },
+      evaluate: onAlert('facebook.support_streak'),
     },
 
     // Stream events: TikTok
