@@ -511,7 +511,11 @@ export class AutomationsEngineService extends Service {
       // Counted per platform and type, here rather than after the pass, so back-to-back follows
       // each see their own count. Test alerts never count, so they can't hit a streak. Gift bombs
       // arrive as one `subscription` each; subMysteryGift, subtember and subExtension don't count.
-      if ((alert.type === 'follow' || alert.type === 'subscription') && !item.isTest) {
+      // Facebook supporters arrive as `support`.
+      if (
+        (alert.type === 'follow' || alert.type === 'subscription' || alert.type === 'support') &&
+        !item.isTest
+      ) {
         const key = `${alert.platform}:${alert.type}`;
         alert.streakCount = (this.streakCounts.get(key) ?? 0) + 1;
         this.streakCounts.set(key, alert.streakCount);

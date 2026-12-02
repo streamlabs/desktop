@@ -73,30 +73,32 @@ export async function createTemplateSource(
   const sceneItem = scene?.getItem(sceneItemId);
   const { AudioService, SourcesService } = Services;
 
-  // Audio-only assets never report dimensions, so the fit/center branches below never fire
-  // for them — hide them directly instead of waiting on a sourceUpdated that never comes.
-  const isAudioOnly = /\.(mp3|wav|ogg|aac|flac|m4a)$/i.test(assetPath);
+  // Hidden straight away, not once the size is known: large first downloads can take longer
+  // than any wait here to report dimensions. Matching by source also hides the dual-output partner.
+  const items = sceneItem
+    ? scene!.getItems().filter(item => item.sourceId === sceneItem.sourceId)
+    : [];
+  items.forEach(item => item.setVisibility(false));
 
-  if (sceneItem && isAudioOnly) {
-    sceneItem.setVisibility(false);
-  } else if (sceneItem) {
+  const fit = () =>
+    items.forEach(item => {
+      item.fitToScreen(item.display);
+      item.centerOnScreen(item.display);
+    });
+
+  const isAudioOnly = /\.(mp3|wav|ogg|aac|flac|m4a)$/i.test(assetPath);
+  if (sceneItem && !isAudioOnly) {
     const src = SourcesService.views.getSource(sceneItem.sourceId);
     if (src && src.width > 0 && src.height > 0) {
-      sceneItem.setVisibility(true);
-      sceneItem.fitToScreen(sceneItem.display);
-      sceneItem.centerOnScreen(sceneItem.display);
-      sceneItem.setVisibility(false);
+      fit();
     } else {
       const sub = SourcesService.sourceUpdated.subscribe(s => {
         if (s.sourceId === sceneItem.sourceId && s.width > 0 && s.height > 0) {
           sub.unsubscribe();
-          sceneItem.setVisibility(true);
-          sceneItem.fitToScreen(sceneItem.display);
-          sceneItem.centerOnScreen(sceneItem.display);
-          sceneItem.setVisibility(false);
+          fit();
         }
       });
-      setTimeout(() => sub.unsubscribe(), 5000);
+      setTimeout(() => sub.unsubscribe(), 30000);
     }
   }
   if (source.type === 'ffmpeg_source' && sceneItem?.sourceId) {
