@@ -66,7 +66,7 @@ export default function MultistreamChatInfo() {
   ];
 
   return (
-    <ModalLayout className={styles.chatInfoContainer}>
+    <ModalLayout scrollable className={styles.chatInfoContainer}>
       <h1 className={styles.chatInfoHeader}>
         {$t('Reply to Twitch, YouTube and other platform messages in Multichat')}
       </h1>
