@@ -187,7 +187,7 @@ export const ActionRegistry = () =>
         instruction: new Properties.Text({ label: $t('Instruction') }),
       },
       process: async ({ conditionsMet, props, context }: ActionProcessPayload) => {
-        if (!conditionsMet || !props?.instruction || props?.simulating) return;
+        if (!conditionsMet || !props?.instruction) return;
         console.log('[AutomationsEngine] co-host.instruction', { instruction: props.instruction });
         context.sendInstruction(props.instruction);
       },
