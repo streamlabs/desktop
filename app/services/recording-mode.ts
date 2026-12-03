@@ -116,12 +116,13 @@ export class RecordingModeService extends PersistentStatefulService<IRecordingMo
   }
 
   private setRecordingLayout() {
-    this.layoutService.changeLayout(ELayout.Classic);
+    this.layoutService.changeLayout(ELayout.Default);
     this.layoutService.setSlots({
       [ELayoutElement.Display]: { slot: '1' },
       [ELayoutElement.Scenes]: { slot: '2' },
       [ELayoutElement.Sources]: { slot: '3' },
       [ELayoutElement.Mixer]: { slot: '4' },
+      ...this.layoutService.views.dockSlottedElements,
     });
     this.layoutService.setBarResize('bar1', 0.3);
   }
