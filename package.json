@@ -258,7 +258,6 @@
     "node-win32-np": "1.0.6"
   },
   "resolutions": {
-    "minimist": "1.2.6",
     "xmlhttprequest-ssl": "1.6.2",
     "ws@~6.1.0": "6.2.2",
     "got@^9.6.0": "11.8.5",
