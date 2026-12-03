@@ -1,5 +1,4 @@
-import React, { memo, useEffect, useMemo, useState } from 'react';
-import * as remote from '@electron/remote';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import cx from 'classnames';
 import { Menu } from 'antd';
 import pick from 'lodash/pick';
@@ -9,24 +8,29 @@ import { EAppPageSlot, ILoadedApp } from 'services/platform-apps';
 import {
   getPlatformService,
   platformLabels,
-  TLiveDockFeature,
+  TMultichatFeature,
   TPlatform,
 } from 'services/platforms';
 import { $t } from 'services/i18n';
-import { Services } from '../service-provider';
-import Chat from './Chat';
-import styles from './LiveDock.m.less';
+import { Services } from 'components-react/service-provider';
+import Chat from 'components-react/root/Chat';
+import styles from './Multichat.m.less';
 import Tooltip from 'components-react/shared/Tooltip';
 import PlatformAppPageView from 'components-react/shared/PlatformAppPageView';
 import { useVuex } from 'components-react/hooks';
-import { useRealmObject } from 'components-react/hooks/realm';
 import { $i } from 'services/utils';
-import { ShareStreamLink } from './ShareStreamLink';
 import IconButton from 'components-react/shared/buttons/IconButton';
+import { ShareStreamLink } from 'components-react/root/ShareStreamLink';
+import { refreshChat, useStreamTools } from 'components-react/root/DockHeader';
+import { multichatChat } from './multichat-chat';
+import { isMultichatSupported } from './multichat-support';
+import useBaseElement, { ILayoutElementProps, useDockCollapsed } from './hooks';
 
-const LiveDockCtx = React.createContext<LiveDockController | null>(null);
+const mins = { x: 300, y: 300 };
 
-class LiveDockController {
+const MultichatCtx = React.createContext<MultichatController | null>(null);
+
+class MultichatController {
   private streamingService = Services.StreamingService;
   private userService = Services.UserService;
   private customizationService = Services.CustomizationService;
@@ -38,7 +42,6 @@ class LiveDockController {
 
   store = initStore({
     canAnimate: false,
-    selectedChat: 'default',
   });
 
   get applicationLoading() {
@@ -53,10 +56,6 @@ class LiveDockController {
     return this.streamingService.isStreaming;
   }
 
-  get currentViewers() {
-    return this.streamingService.views.viewerCount.toString();
-  }
-
   get pageSlot() {
     return EAppPageSlot.Chat;
   }
@@ -66,15 +65,7 @@ class LiveDockController {
   }
 
   get selectedChat() {
-    return this.store.selectedChat;
-  }
-
-  get liveText() {
-    if (this.streamingStatus === EStreamingState.Live) return 'Live';
-    if (this.streamingStatus === EStreamingState.Starting) return 'Starting';
-    if (this.streamingStatus === EStreamingState.Ending) return 'Ending';
-    if (this.streamingStatus === EStreamingState.Reconnecting) return 'Reconnecting';
-    return 'Offline';
+    return multichatChat.selectedChat;
   }
 
   get platform() {
@@ -116,7 +107,7 @@ class LiveDockController {
   }
 
   get defaultPlatformChatVisible() {
-    return this.store.selectedChat === 'default';
+    return multichatChat.selectedChat === 'default';
   }
 
   get restreamChatUrl() {
@@ -193,9 +184,9 @@ class LiveDockController {
 
   get isPopOutAllowed() {
     if (this.defaultPlatformChatVisible) return false;
-    if (this.store.selectedChat === 'restream') return false;
+    if (multichatChat.selectedChat === 'restream') return false;
     const chatPage = this.platformAppsService.views
-      .getApp(this.store.selectedChat)
+      .getApp(multichatChat.selectedChat)
       .manifest.pages.find(page => page.slot === EAppPageSlot.Chat);
     if (!chatPage) return false;
     // Default result is true
@@ -206,65 +197,17 @@ class LiveDockController {
     return this.userService.platform?.type === 'tiktok';
   }
 
-  get canEditChannelInfo(): boolean {
-    // Twitter, TikTok & Patreon don't support editing title after going live
-    if (this.isPlatform('twitter') && !this.isRestreaming) return false;
-    if (this.isPlatform('tiktok') && !this.isRestreaming) return false;
-    if (this.isPlatform('patreon') && !this.isRestreaming) return false;
-
-    return (
-      this.streamingService.views.isMidStreamMode ||
-      this.userService.state.auth?.primaryPlatform === 'twitch'
-    );
-  }
-
-  getElapsedStreamTime() {
-    return this.streamingService.formattedDurationInCurrentStreamingState;
-  }
-
-  isPlatform(platforms: TPlatform | TPlatform[]) {
-    if (!this.platform) return false;
-    if (Array.isArray(platforms)) return platforms.includes(this.platform);
-    return this.platform === platforms;
-  }
-
-  openPlatformStream() {
-    const url = this.platformService?.streamPageUrl;
-    if (!url) return;
-    remote.shell.openExternal(url);
-  }
-
-  openPlatformDash() {
-    const url = this.platformService?.dashboardUrl;
-    if (!url) return;
-    remote.shell.openExternal(url);
-  }
-
-  refreshChat() {
-    if (this.store.selectedChat === 'default') {
-      this.chatService.refreshChat();
-      return;
-    }
-    if (this.store.selectedChat === 'restream') {
-      this.restreamService.refreshChat();
-      return;
-    }
-    this.platformAppsService.refreshApp(this.store.selectedChat);
-  }
-
   popOut() {
-    this.platformAppsService.popOutAppPage(this.store.selectedChat, this.pageSlot);
-    this.store.setState(s => {
-      s.selectedChat = 'default';
-    });
+    this.platformAppsService.popOutAppPage(multichatChat.selectedChat, this.pageSlot);
+    multichatChat.update('selectedChat', 'default');
   }
 
-  setCollapsed(livedockCollapsed: boolean) {
+  setCollapsed(dockCollapsed: boolean) {
     this.store.setState(s => {
       s.canAnimate = true;
     });
     this.windowsService.actions.updateStyleBlockers('main', true);
-    this.customizationService.actions.setSettings({ livedockCollapsed });
+    this.customizationService.actions.setSettings({ dockCollapsed });
     setTimeout(() => {
       this.store.setState(s => {
         s.canAnimate = false;
@@ -273,71 +216,74 @@ class LiveDockController {
     }, 300);
   }
 
-  toggleViewerCount() {
-    this.customizationService.actions.setHiddenViewerCount(
-      !this.customizationService.state.hideViewerCount,
-    );
-  }
-
-  showEditStreamInfo() {
-    this.streamingService.actions.showEditStream();
-  }
-
   showMultistreamChatInfo() {
     this.chatService.actions.showMultistreamChatWindow();
   }
 
-  hasLiveDockFeature(feature: TLiveDockFeature) {
-    return this.platformService?.hasLiveDockFeature(feature);
+  hasMultichatFeature(feature: TMultichatFeature) {
+    return this.platformService?.hasMultichatFeature(feature);
   }
 }
 
-function LiveDockWithContext() {
-  const controller = useMemo(() => new LiveDockController(), []);
+function MultichatWithContext(p: ILayoutElementProps) {
+  const controller = useMemo(() => new MultichatController(), []);
   return (
-    <LiveDockCtx.Provider value={controller}>
-      <LiveDock />
-    </LiveDockCtx.Provider>
+    <MultichatCtx.Provider value={controller}>
+      <MultichatContents inDock={p.inDock} />
+    </MultichatCtx.Provider>
   );
 }
 
-export default memo(LiveDockWithContext);
+const MemoizedMultichat = memo(MultichatWithContext);
 
-const StreamTimer = memo(function StreamTimer({
-  streamingStatus,
-}: {
-  streamingStatus: EStreamingState;
-}) {
-  const ctrl = useController(LiveDockCtx);
-  const [elapsed, setElapsed] = useState('');
+function MultichatElement(p: ILayoutElementProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const { isLoggedIn, supported } = useVuex(() => ({
+    isLoggedIn: Services.UserService.views.isLoggedIn,
+    supported: isMultichatSupported(Services.UserService.views.platform),
+  }));
 
-  useEffect(() => {
-    const update = () =>
-      setElapsed(streamingStatus === EStreamingState.Live ? ctrl.getElapsedStreamTime() : '');
-    update();
-    // The text only changes once per second
-    const id = window.setInterval(update, 1000);
-    return () => clearInterval(id);
-  }, [streamingStatus]);
+  const contents = useMemo(() => {
+    if (!isLoggedIn) {
+      return <DisabledMultichat message={$t('Log in to use chat.')} />;
+    } else if (!supported) {
+      return <DisabledMultichat message={$t('Chat is not supported for your platform.')} />;
+    }
+    return <MemoizedMultichat inDock={p.inDock} />;
+  }, [isLoggedIn, supported, p.inDock]);
 
-  return <span className={styles.liveDockTimer}>{elapsed}</span>;
-});
+  const { renderElement } = useBaseElement(contents, mins, containerRef);
 
-function LiveDock() {
-  const ctrl = useController(LiveDockCtx);
+  return (
+    <div ref={containerRef} style={{ height: '100%' }}>
+      {renderElement()}
+    </div>
+  );
+}
+
+/** The Multichat layout element.*/
+export function Multichat(p: ILayoutElementProps) {
+  const dockCollapsed = useDockCollapsed(p.inDock);
+  if (dockCollapsed) return null;
+
+  return <MultichatElement inDock={p.inDock} />;
+}
+
+Multichat.mins = mins;
+
+function MultichatContents(p: ILayoutElementProps) {
+  const ctrl = useController(MultichatCtx);
 
   const [visibleChat, setVisibleChat] = useState('default');
 
   const {
-    hasLiveDockFeature,
+    hasMultichatFeature,
     isStreaming,
     isRestreaming,
     hasChatTabs,
     applicationLoading,
     hideStyleBlockers,
-    currentViewers,
     pageSlot,
-    liveText,
     streamingStatus,
     enabledPlatforms,
     primaryPlatform,
@@ -350,9 +296,7 @@ function LiveDock() {
       'applicationLoading',
       'hideStyleBlockers',
       'pageSlot',
-      'currentViewers',
-      'liveText',
-      'hasLiveDockFeature',
+      'hasMultichatFeature',
       'streamingStatus',
       'enabledPlatforms',
       'primaryPlatform',
@@ -360,10 +304,9 @@ function LiveDock() {
     ]),
   );
 
-  const { livedockCollapsed: collapsed, hideViewerCount } = useRealmObject(
-    Services.CustomizationService.state,
-  );
-  const viewerCount = hideViewerCount ? $t('Viewers Hidden') : currentViewers;
+  // The selected chat is shared with the dock header, so it must not outlive this Multichat
+  useEffect(() => () => multichatChat.update('selectedChat', 'default'), []);
+
   useEffect(() => {
     if (isRestreaming && streamingStatus === EStreamingState.Starting) {
       Services.RestreamService.actions.refreshChat();
@@ -379,15 +322,13 @@ function LiveDock() {
   // Safe getter/setter prevents getting stuck on the chat
   // for an app that was unloaded.
   function setChat(key: string) {
-    ctrl.store.setState(s => {
-      if (!ctrl.chatApps.find(app => app.id === key) && !['default', 'restream'].includes(key)) {
-        s.selectedChat = 'default';
-        setVisibleChat('default');
-      } else {
-        s.selectedChat = key;
-        setVisibleChat(key);
-      }
-    });
+    if (!ctrl.chatApps.find(app => app.id === key) && !['default', 'restream'].includes(key)) {
+      multichatChat.update('selectedChat', 'default');
+      setVisibleChat('default');
+    } else {
+      multichatChat.update('selectedChat', key);
+      setVisibleChat(key);
+    }
   }
 
   const primaryStreaming = useMemo(() => {
@@ -400,7 +341,7 @@ function LiveDock() {
 
     const service = getPlatformService(primaryChat);
 
-    if (!service.hasCapability('chat') && !service.hasLiveDockFeature('chat-offline')) {
+    if (!service.hasCapability('chat') && !service.hasMultichatFeature('chat-offline')) {
       return <OfflineChat chatEnabled={false} primaryPlatform={primaryChat} />;
     }
 
@@ -415,85 +356,21 @@ function LiveDock() {
   }, [primaryPlatform, enabledPlatforms, visibleChat, isStreaming, isRestreaming]);
 
   return (
-    <div className={styles.liveDock}>
-      <div className={styles.liveDockExpandedContents}>
-        <div className={styles.liveDockHeader}>
-          <div className="flex flex--center">
-            <div
-              className={cx(styles.liveDockPulse, {
-                [styles.liveDockOffline]: !isStreaming,
-              })}
-            />
-            <span className={styles.liveDockText}>{liveText}</span>
-            <StreamTimer streamingStatus={streamingStatus} />
-          </div>
-          <div className={styles.liveDockViewerCount}>
-            <i
-              className={cx({
-                ['icon-view']: !hideViewerCount,
-                ['icon-hide']: hideViewerCount,
-              })}
-              onClick={() => ctrl.toggleViewerCount()}
-            />
-            <span className={styles.liveDockViewerCountCount}>{viewerCount}</span>
-            {Number(viewerCount) >= 0 && <span>{$t('viewers')}</span>}
-          </div>
-        </div>
-
-        <div className={styles.liveDockInfo}>
-          <div className={styles.liveDockPlatformTools}>
-            {ctrl.canEditChannelInfo && (
-              <IconButton
-                label={$t('Edit your stream title and description')}
-                tooltipTitle={$t('Edit your stream title and description')}
-                tooltipPlacement="right"
-                autoAdjustOverflow={false}
-                icon={<i data-name="edit-stream" className="icon-edit" />}
-                onClick={() => ctrl.showEditStreamInfo()}
-              />
-            )}
-            {hasLiveDockFeature('view-stream') && isStreaming && (
-              <IconButton
-                label={$t('View your live stream in a web browser')}
-                tooltipTitle={$t('View your live stream in a web browser')}
-                tooltipPlacement="right"
-                autoAdjustOverflow={false}
-                icon={<i className="icon-studio" />}
-                onClick={() => ctrl.openPlatformStream()}
-              />
-            )}
-            {isStreaming && <ShareStreamLink />}
-            {hasLiveDockFeature('dashboard') && isStreaming && (
-              <IconButton
-                label={$t('Go to Live Dashboard')}
-                tooltipTitle={$t('Go to Live Dashboard')}
-                tooltipPlacement="right"
-                autoAdjustOverflow={false}
-                icon={<i className="icon-settings" />}
-                onClick={() => ctrl.openPlatformDash()}
-              />
-            )}
-          </div>
-          <div className={styles.liveDockChatRefresh}>
-            {platformChatEnabled &&
-              (hasLiveDockFeature('refresh-chat') ||
-                (hasLiveDockFeature('refresh-chat-streaming') && isStreaming) ||
-                (hasLiveDockFeature('refresh-chat-restreaming') && isRestreaming)) && (
-                <a onClick={() => ctrl.refreshChat()}>{$t('Refresh Chat')}</a>
-              )}
-          </div>
-        </div>
+    <div className={cx(styles.multichat, { [styles.multichatInDock]: p.inDock })}>
+      {/* In the dock these tools are in the dock header, so only show them here otherwise */}
+      {!p.inDock && <MultichatTitleBar />}
+      <div className={styles.multichatExpandedContents}>
         {!hideStyleBlockers &&
           platformChatEnabled &&
-          (hasLiveDockFeature('chat-offline') ||
-            (isStreaming && hasLiveDockFeature('chat-streaming')) ||
-            !hasLiveDockFeature('chat-streaming')) && (
-            <div className={styles.liveDockChat}>
+          (hasMultichatFeature('chat-offline') ||
+            (isStreaming && hasMultichatFeature('chat-streaming')) ||
+            !hasMultichatFeature('chat-streaming')) && (
+            <div className={styles.multichatChat}>
               {hasChatTabs && <ChatTabs visibleChat={visibleChat} setChat={setChat} />}
-              {!applicationLoading && !collapsed && chat}
+              {!applicationLoading && chat}
               {!['default', 'restream'].includes(visibleChat) && (
                 <PlatformAppPageView
-                  className={styles.liveDockPlatformAppWebview}
+                  className={styles.multichatPlatformAppWebview}
                   appId={visibleChat}
                   pageSlot={pageSlot}
                   key={visibleChat}
@@ -505,8 +382,8 @@ function LiveDock() {
           the behavior of our chat pane */}
         {!hideStyleBlockers &&
           (!platformChatEnabled ||
-            (!hasLiveDockFeature('chat-offline') &&
-              (!ctrl.platform || (hasLiveDockFeature('chat-streaming') && !isStreaming)))) && (
+            (!hasMultichatFeature('chat-offline') &&
+              (!ctrl.platform || (hasMultichatFeature('chat-streaming') && !isStreaming)))) && (
             <OfflineChat chatEnabled={true} primaryPlatform={ctrl.platform} />
           )}
       </div>
@@ -514,8 +391,65 @@ function LiveDock() {
   );
 }
 
+function MultichatTitleBar() {
+  const { StreamingService } = Services;
+  const {
+    isStreaming,
+    canEditChannelInfo,
+    platformService,
+    hasFeature,
+    canRefreshChat,
+    openPlatformPage,
+  } = useStreamTools();
+
+  return (
+    <div className="studio-controls-top">
+      <h2 className="studio-controls__label">{$t('Chat')}</h2>
+      <div className={styles.multichatTitleBarIcons}>
+        {canEditChannelInfo && (
+          <IconButton
+            label={$t('Edit stream info')}
+            tooltipTitle={$t('Edit stream info')}
+            tooltipPlacement="left"
+            icon={<i data-name="edit-stream" className="icon-edit" />}
+            onClick={() => StreamingService.actions.showEditStream()}
+          />
+        )}
+        {hasFeature('view-stream') && isStreaming && (
+          <IconButton
+            label={$t('View on web')}
+            tooltipTitle={$t('View on web')}
+            tooltipPlacement="left"
+            icon={<i className="icon-studio" />}
+            onClick={() => openPlatformPage(platformService?.streamPageUrl)}
+          />
+        )}
+        {isStreaming && <ShareStreamLink />}
+        {hasFeature('dashboard') && isStreaming && (
+          <IconButton
+            label={$t('Go to Live Dashboard')}
+            tooltipTitle={$t('Go to Live Dashboard')}
+            tooltipPlacement="left"
+            icon={<i className="icon-settings" />}
+            onClick={() => openPlatformPage(platformService?.dashboardUrl)}
+          />
+        )}
+        {canRefreshChat && (
+          <IconButton
+            label={$t('Refresh Chat')}
+            tooltipTitle={$t('Refresh Chat')}
+            tooltipPlacement="left"
+            icon={<i className="icon-repeat" />}
+            onClick={refreshChat}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
 function ChatTabs(p: { visibleChat: string; setChat: (key: string) => void }) {
-  const ctrl = useController(LiveDockCtx);
+  const ctrl = useController(MultichatCtx);
   return (
     <div className="flex">
       {/*
@@ -534,33 +468,40 @@ function ChatTabs(p: { visibleChat: string; setChat: (key: string) => void }) {
           <Menu.Item key={tab.value}>{tab.name}</Menu.Item>
         ))}
       </Menu>
-      <div className={styles.liveDockChatTabsIcons}>
+      <div className={styles.multichatChatTabsIcons}>
         {ctrl.isPopOutAllowed && (
           <Tooltip title={$t('Pop out to new window')} placement="topRight">
             <i
-              className={cx(styles.liveDockChatTabsPopout, 'icon-pop-out-1')}
+              className={cx(styles.multichatChatTabsPopout, 'icon-pop-out-1')}
               onClick={() => ctrl.popOut()}
             />
           </Tooltip>
         )}
         <Tooltip
-          title={$t(
-            'You can now reply to Twitch, YouTube and Facebook messages in Multichat. Click to learn more.',
-          )}
-          placement="topRight"
+          title={$t("What's Multichat?")}
+          placement="left"
           onClick={ctrl.showMultistreamChatInfo}
         >
-          <i className={cx(styles.liveDockChatTabsInfo, 'icon-information')} />
+          <i className={cx(styles.multichatChatTabsInfo, 'icon-question')} />
         </Tooltip>
       </div>
     </div>
   );
 }
 
+function DisabledMultichat(p: { message: string }) {
+  return (
+    <div className={cx('flex flex--center flex--column', styles.multichatChatOffline)}>
+      <img className={styles.multichatChatImgOffline} src={$i('images/sleeping-kevin-day.png')} />
+      <span>{p.message}</span>
+    </div>
+  );
+}
+
 function OfflineChat(p: { chatEnabled: boolean; primaryPlatform?: TPlatform }) {
   return (
-    <div className={cx('flex flex--center flex--column', styles.liveDockChatOffline)}>
-      <img className={styles.liveDockChatImgOffline} src={$i('images/sleeping-kevin-day.png')} />
+    <div className={cx('flex flex--center flex--column', styles.multichatChatOffline)}>
+      <img className={styles.multichatChatImgOffline} src={$i('images/sleeping-kevin-day.png')} />
       {p.primaryPlatform && !p.chatEnabled ? (
         <span>
           {$t('Chat is not supported for %{platform}', {
