@@ -21,9 +21,9 @@ export function interpolateInstruction(instruction: string, state: GameState): s
     });
   }
 
-  // split/join replaces every occurrence and never reads $ patterns in donor names.
-  return Object.keys(values).reduce(
-    (result, key) => result.split(`{${key}}`).join(String(values[key])),
-    instruction,
+  // One pass with a callback, so inserted values (e.g. a donor named "Viewer{amount}" or
+  // containing "$&") are never re-interpolated.
+  return instruction.replace(/\{(\w+)\}/g, (match, key: string) =>
+    Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : match,
   );
 }
