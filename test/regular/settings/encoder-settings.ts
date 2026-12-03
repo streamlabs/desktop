@@ -424,35 +424,46 @@ for (const [layout, channels, codec] of [
       .setSettingValue('Audio', 'ChannelSetup', layout);
     await restartApp(t);
     const { settings, directory } = await prepareRecording(t, 'Simple', channels);
+    settings.setSettingValue('Output', 'RecRB', true);
     saveOutputSettings(settings, {
       RecQuality: 'HQ',
       RecFormat: 'mkv',
       RecAEncoder: 'ffmpeg_' + codec,
     });
     const recording = await createRecordingFile(t, directory, 'mkv');
-    const audio = recording.streams.find(stream => stream.codec_type === 'audio');
-    t.is(audio.codec_name, codec);
-    t.is(audio.channels, channels);
     t.is(recording.encoders.recordingAudioBitrate, channels * 96);
-    const { packets } = probe(recording.file, [
-      '-select_streams',
-      'a:0',
-      '-show_entries',
-      'packet=size,duration_time',
-    ]);
-    const bytes = packets.reduce(
-      (sum: number, packet: { size: string }) => sum + Number(packet.size),
-      0,
-    );
-    const seconds = packets.reduce(
-      (sum: number, packet: { duration_time: string }) => sum + Number(packet.duration_time),
-      0,
-    );
-    const kbps = (bytes * 8) / seconds / 1000;
-    t.true(
-      Math.abs(kbps - channels * 96) < channels * 96 * 0.2,
-      `Encoded ${codec} audio: ${kbps} kbps`,
-    );
+
+    await startReplayBuffer();
+    try {
+      await sleep(6000);
+      await saveReplayBuffer();
+    } finally {
+      await stopReplayBuffer();
+    }
+    const files = (await readdir(directory)).filter(name => name.endsWith('.mkv'));
+    t.is(files.length, 2, 'Expected a recording and a saved replay');
+    for (const name of files) {
+      const { streams, packets } = probe(path.join(directory, name), [
+        '-select_streams',
+        'a:0',
+        '-show_entries',
+        'stream=codec_name,channels,channel_layout:packet=size,pts_time',
+      ]);
+      const [audio] = streams;
+      t.is(audio.codec_name, codec, name);
+      t.is(audio.channels, channels, name);
+      t.is(audio.channel_layout, layout, name);
+      t.true(packets.length > 1, `${name}: expected multiple audio packets`);
+      const seconds = Number(packets[packets.length - 1].pts_time) - Number(packets[0].pts_time);
+      const bytes = packets
+        .slice(0, -1)
+        .reduce((sum: number, packet: { size: string }) => sum + Number(packet.size), 0);
+      const kbps = (bytes * 8) / seconds / 1000;
+      t.true(
+        Math.abs(kbps - channels * 96) < channels * 96 * 0.2,
+        `${name}: encoded ${codec} audio at ${kbps} kbps`,
+      );
+    }
   });
 }
 
