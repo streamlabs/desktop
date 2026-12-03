@@ -7,6 +7,7 @@ import Scrollable from 'components-react/shared/Scrollable';
 import { Services } from 'components-react/service-provider';
 import { useLayoutEditor } from './hooks';
 import { useRealmObject } from 'components-react/hooks/realm';
+import { $i } from 'services/utils';
 
 export default function SideBar() {
   return (
@@ -26,7 +27,7 @@ function LayoutPicker() {
   function layoutImage(layout: ELayout) {
     const active = currentLayout === layout ? '-active' : '';
     const className = LayoutService.views.className(layout);
-    return require(`../../../../media/images/layouts/${mode}-${className}${active}.png`);
+    return $i(`images/layouts/${mode}-${className}${active}.png`);
   }
 
   return (
