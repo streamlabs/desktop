@@ -16,6 +16,14 @@ interface IScrollableProps {
    * snap the scrollbar to the window's edge
    */
   snapToWindowEdge?: boolean;
+  /**
+   * Poll the layout from a requestAnimationFrame loop (OverlayScrollbars `autoUpdate: true`)
+   * instead of reacting to DOM mutations. Costs a frame on every vsync, so only use it in
+   * short-lived windows that need it. The Settings window does: with mutation-based updates, its
+   * antd Tabs update state after unmount when the window is closed (React warning in the log,
+   * fails the settings/advanced-audio e2e test).
+   */
+  pollLayout?: boolean;
 }
 
 export default function Scrollable(initialProps: IScrollableProps & HTMLAttributes<unknown>) {
@@ -69,7 +77,7 @@ export default function Scrollable(initialProps: IScrollableProps & HTMLAttribut
       options={{
         // null: update on DOM mutations only. `true` makes OverlayScrollbars poll the layout from a
         // requestAnimationFrame loop, which keeps the renderer producing a frame on every vsync.
-        autoUpdate: null,
+        ...(p.pollLayout ? { autoUpdate: true, autoUpdateInterval: 200 } : { autoUpdate: null }),
         className: p.className,
         sizeAutoCapable: p.autoSizeCapable,
         scrollbars: { clickScrolling: true },
