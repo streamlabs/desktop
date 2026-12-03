@@ -40,6 +40,8 @@ export default function AutomationTemplates({ onCancel, onSaved, variant }: Prop
   const [filters, setFilters] = useState<ITemplatePackFilters>(DEFAULT_PACK_FILTERS);
   const [selections, setSelections] = useState<Record<string, Set<number>>>({});
   const [saving, setSaving] = useState(false);
+  // Finish raises usage.count as each automation lands, so project from the count before it.
+  const [countBeforeSave, setCountBeforeSave] = useState<number | null>(null);
 
   const usage = useVuex(() => enabledUsage());
   const linkedPlatforms = useVuex(() => UserService.views.linkedPlatforms);
@@ -112,9 +114,10 @@ export default function AutomationTemplates({ onCancel, onSaved, variant }: Prop
   }, 0);
   // The meter moves as packs are added, up to what the tier allows enabled. A count already
   // over the cap (e.g. after a downgrade) is shown as is.
+  const baseCount = countBeforeSave ?? usage.count;
   const projectedCount = Math.max(
     usage.count,
-    Math.min(usage.max, usage.count + automationsToCreate),
+    Math.min(usage.max, baseCount + automationsToCreate),
   );
 
   async function handleComplete() {
@@ -123,6 +126,7 @@ export default function AutomationTemplates({ onCancel, onSaved, variant }: Prop
       return;
     }
     setSaving(true);
+    setCountBeforeSave(usage.count);
     try {
       await applyTemplates(selections, packs);
     } catch (e: unknown) {
@@ -132,6 +136,7 @@ export default function AutomationTemplates({ onCancel, onSaved, variant }: Prop
       message.error($t('Some automations could not be added. Please try again.'));
     } finally {
       setSaving(false);
+      setCountBeforeSave(null);
     }
     onSaved?.();
   }
