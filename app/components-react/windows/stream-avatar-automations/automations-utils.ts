@@ -1,5 +1,10 @@
 import { $t } from 'services/i18n';
-import { Conditions, GAME_NAMES } from 'services/stream-avatar/engine/conditions';
+import type { ICategoryListCategory } from 'components-react/shared/inputs';
+import {
+  Conditions,
+  GAME_NAMES,
+  STREAM_EVENT_SOURCES,
+} from 'services/stream-avatar/engine/conditions';
 import type { ConditionType } from 'services/stream-avatar/engine/conditions';
 import { ActionRegistry } from 'services/stream-avatar/engine/actions';
 import type { ActionType } from 'services/stream-avatar/engine/actions';
@@ -18,9 +23,26 @@ export function isVideoUrl(url?: string): boolean {
   return !!url && VIDEO_EXTENSIONS.some(ext => url.toLowerCase().endsWith(ext));
 }
 
-export const GAME_OPTIONS = Object.entries(GAME_NAMES)
+const GAME_OPTIONS = Object.entries(GAME_NAMES)
   .map(([id, name]) => ({ label: name, value: id }))
   .sort((a, b) => a.label.localeCompare(b.label));
+
+// The other stream-event sources are brand names; only Charity is a translatable word.
+function streamEventSourceLabel(id: string): string | undefined {
+  return id === 'charity' ? $t('Charity') : STREAM_EVENT_SOURCES[id];
+}
+
+/** Stream-event and game sources, as the categories of the trigger source pickers. */
+export function triggerSourceCategories(): ICategoryListCategory<string>[] {
+  const streamEventOptions = Object.keys(STREAM_EVENT_SOURCES).map(value => ({
+    label: streamEventSourceLabel(value)!,
+    value,
+  }));
+  return [
+    { key: 'stream', label: $t('Stream Events'), options: streamEventOptions },
+    { key: 'games', label: $t('Games'), options: GAME_OPTIONS },
+  ];
+}
 
 export function conditionLabel(condition: { type: string } | null): string {
   if (!condition?.type) return $t('(unknown)');
@@ -32,7 +54,7 @@ export function conditionGame(condition: { type: string } | null): string {
   if (!condition?.type) return '';
   const def = Conditions()[condition.type as ConditionType];
   if (!def) return '';
-  return GAME_NAMES[def.group] ?? def.group;
+  return GAME_NAMES[def.group] ?? streamEventSourceLabel(def.group) ?? def.group;
 }
 
 export function summarizeActions(actions: TAutomationExport['actions']): string {
