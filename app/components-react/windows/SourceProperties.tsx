@@ -4,7 +4,7 @@ import { cameraErrorCode, cameraFailureAdvice, cameraFailureMessage } from 'serv
 import { $t } from 'services/i18n';
 import { TObsFormData } from '../../components/obs/inputs/ObsInput';
 import { isGHubWebcam, openInGHub } from '../../util/ghub';
-import { byOS, OS } from '../../util/operating-systems';
+import { byOS, getOS, OS } from '../../util/operating-systems';
 import { assertIsDefined } from '../../util/properties-type-guards';
 import { useVuex } from '../hooks';
 import { useSubscription } from '../hooks/useSubscription';
@@ -12,6 +12,7 @@ import { IObsFormProps, ObsForm } from '../obs/ObsForm';
 import { Services } from '../service-provider';
 import Display from '../shared/Display';
 import { ModalLayout } from '../shared/ModalLayout';
+import InputWrapper from '../shared/inputs/InputWrapper';
 
 export default function SourceProperties() {
   const {
@@ -73,6 +74,29 @@ export default function SourceProperties() {
     extraProps['url'] = { debounce: 1000 };
   }
 
+  async function configureInGHub() {
+    // Disable the source so that G HUB can take control of it, and enable it afterwards.
+    // On macOS, this is not necessary since the camera feed is shared with all apps at once.
+    const isWin = getOS() === OS.Windows;
+
+    if (isWin) source?.toggleActivateDevice();
+    await openInGHub(videoDevice);
+    if (isWin) source?.toggleActivateDevice();
+  }
+
+  // show the G HUB button between "Deactivate" and "Configure Video" on Windows,
+  // and just below the "Device" dropdown on Mac
+  const ghubAnchor = byOS({ [OS.Windows]: 'activate', [OS.Mac]: 'device' });
+  if (isSupportedWebcam && ghubAnchor) {
+    extraProps[ghubAnchor] = {
+      renderAfter: (
+        <InputWrapper>
+          <Button onClick={configureInGHub}>{$t('Configure in G HUB')}</Button>
+        </InputWrapper>
+      ),
+    };
+  }
+
   return (
     <ModalLayout
       scrollable
@@ -106,14 +130,6 @@ export default function SourceProperties() {
         extraProps={extraProps}
         layout="horizontal"
       />
-      {isSupportedWebcam && (
-        <Button
-          onClick={() => openInGHub(videoDevice, () => source?.restartDevice())}
-          style={{ marginLeft: 184 }}
-        >
-          {$t('Configure device on G HUB')}
-        </Button>
-      )}
     </ModalLayout>
   );
 }

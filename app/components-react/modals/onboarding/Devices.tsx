@@ -8,6 +8,7 @@ import Form from 'components-react/shared/inputs/Form';
 import React, { useEffect, useRef, useState } from 'react';
 import { Volmeter2d } from 'services/audio/volmeter-2d';
 import { $t } from 'services/i18n';
+import { getOS, OS } from 'util/operating-systems';
 import { isGHubWebcam, openInGHub } from 'util/ghub';
 import { ERenderingMode } from '../../../../obs-api';
 import styles from './Common.m.less';
@@ -49,6 +50,16 @@ export function Devices() {
     };
   }, []);
 
+  async function configureInGHub() {
+    // Disable the source so that G HUB can take control of it, and enable it afterwards.
+    // On macOS, this is not necessary since the camera feed is shared with all apps at once.
+    const isWin = getOS() === OS.Windows;
+
+    if (isWin) selectedVideoSource?.toggleActivateDevice();
+    await openInGHub(selectedVideoDevice);
+    if (isWin) selectedVideoSource?.toggleActivateDevice();
+  }
+
   function setDevice(type: 'video' | 'audio') {
     return (value: string) => {
       DefaultHardwareService.actions.setDefault(type, value);
@@ -73,13 +84,8 @@ export function Devices() {
               style={{ width: 200, marginBottom: 0 }}
             />
             {selectedVideoDevice && selectedVideoSource && isGHubWebcam(selectedVideoDevice) && (
-              <Button
-                onClick={() =>
-                  openInGHub(selectedVideoDevice, () => selectedVideoSource.restartDevice())
-                }
-                style={{ marginTop: 8 }}
-              >
-                {$t('Configure device on G HUB')}
+              <Button onClick={configureInGHub} style={{ marginTop: 8 }}>
+                {$t('Configure in G HUB')}
               </Button>
             )}
             <ListInput
