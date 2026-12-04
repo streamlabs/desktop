@@ -2,23 +2,37 @@ import React, { useEffect, useState } from 'react';
 import { Button } from 'antd';
 import { $t } from 'services/i18n';
 import { Services } from 'components-react/service-provider';
+import type { IPermissionsStatus } from 'services/mac-permissions';
 import styles from './Common.m.less';
 import { Header, IOnboardingStepProps } from './Onboarding';
 
 export function MacPermissions(p: IOnboardingStepProps) {
   const { MacPermissionsService, OnboardingV2Service } = Services;
-  const [permissions, setPermissions] = useState(() =>
-    MacPermissionsService.getPermissionsStatus(),
-  );
+  const [permissions, setPermissions] = useState<IPermissionsStatus>({
+    micPermission: false,
+    webcamPermission: false,
+  });
 
   useEffect(() => {
+    let active = true;
+    let receivedUpdate = false;
+
     const sub = MacPermissionsService.permissionsUpdated.subscribe(perms => {
+      receivedUpdate = true;
       setPermissions(perms);
     });
 
-    MacPermissionsService.requestPermissions();
+    // A permission event is newer than this snapshot, so a late snapshot must not overwrite it
+    MacPermissionsService.actions.return.getPermissionsStatus().then(perms => {
+      if (active && !receivedUpdate) setPermissions(perms);
+    });
 
-    return () => sub.unsubscribe();
+    MacPermissionsService.actions.requestPermissions();
+
+    return () => {
+      active = false;
+      sub.unsubscribe();
+    };
   }, []);
 
   function permissionRow(label: string, granted: boolean) {
