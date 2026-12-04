@@ -49,16 +49,16 @@ export function isGHubMic(deviceId?: string) {
   return SUPPORTED_MICS.has(parseId(deviceId));
 }
 
-/**
- * Opens the device's settings page in Logitech G HUB. If provided, `onReturn`
- * is called once when the user brings this window back into focus.
- */
-export function openInGHub(deviceId: string, onReturn?: () => void) {
+/** Opens the device's settings page in Logitech G HUB. */
+export async function openInGHub(deviceId: string) {
   shell.openExternal(`lghubapp://devices/${parseId(deviceId)}/default`);
 
-  // macOS shares the camera feed with all apps at once, so nothing needs restarting there
-  if (!onReturn || getOS() === OS.Mac) return;
+  if (getOS() === OS.Windows) {
+    // Give G HUB a moment to release the device before reacquiring it.
+    return new Promise<void>(resolve => {
+      getCurrentWindow().once('focus', () => setTimeout(resolve, 500));
+    });
+  }
 
-  // Give G HUB a moment to release the device before reacquiring it
-  getCurrentWindow().once('focus', () => setTimeout(onReturn, 500));
+  return Promise.resolve();
 }

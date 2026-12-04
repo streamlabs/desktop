@@ -39,6 +39,8 @@ import { ANT_NUMBER_FEATURES, TNumberInputProps } from 'components-react/shared/
 import { ANT_INPUT_FEATURES, TTextInputProps } from 'components-react/shared/inputs/TextInput';
 interface IExtraInputProps {
   debounce?: number;
+  /** Extra content rendered directly after this input */
+  renderAfter?: React.ReactNode;
 }
 
 export interface IObsFormProps {
@@ -67,16 +69,21 @@ export function ObsForm(p: IObsFormProps) {
 
   return (
     <Form layout={p.layout || 'vertical'} style={p.style} name={name}>
-      {p.value.map((inputData, inputIndex) => (
-        <ObsInput
-          ref={inputRef}
-          value={inputData}
-          key={inputData.name}
-          inputIndex={inputIndex}
-          onChange={onInputHandler}
-          extraProps={p.extraProps?.[inputData.name]}
-        />
-      ))}
+      {p.value.map((inputData, inputIndex) => {
+        const { renderAfter, ...extraProps } = p.extraProps?.[inputData.name] ?? {};
+        return (
+          <React.Fragment key={inputData.name}>
+            <ObsInput
+              ref={inputRef}
+              value={inputData}
+              inputIndex={inputIndex}
+              onChange={onInputHandler}
+              extraProps={extraProps}
+            />
+            {renderAfter}
+          </React.Fragment>
+        );
+      })}
     </Form>
   );
 }
