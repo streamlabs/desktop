@@ -26,7 +26,7 @@ import type { TAutomationExport } from './engine/automations';
 
 interface VisionEventItem {
   name: string;
-  data: { value: number };
+  data: { value: number; max_health?: number; count?: number };
 }
 
 interface VisionEventPayload {
@@ -374,9 +374,12 @@ export class AutomationsEngineService extends Service {
           Object.assign(next, defaultGameState);
           break;
 
-        case 'health':
+        case 'health': {
           next.health = data.value;
+          const max = optionalNumber(data.max_health);
+          if (max > 0) next.maxHealth = max;
           break;
+        }
 
         case 'shield':
           next.shield = data.value;
@@ -394,12 +397,18 @@ export class AutomationsEngineService extends Service {
           next.opponentScore = data.value;
           break;
 
+        case 'wanted_level':
+          next.wantedLevel = optionalNumber(data.count) ?? 0;
+          break;
+
         case 'low_health':
           next.health = 20;
+          next.maxHealth = undefined;
           break;
 
         case 'full_health':
           next.health = 100;
+          next.maxHealth = undefined;
           break;
       }
 
@@ -502,7 +511,11 @@ export class AutomationsEngineService extends Service {
       // Counted per platform and type, here rather than after the pass, so back-to-back follows
       // each see their own count. Test alerts never count, so they can't hit a streak. Gift bombs
       // arrive as one `subscription` each; subMysteryGift, subtember and subExtension don't count.
-      if ((alert.type === 'follow' || alert.type === 'subscription') && !item.isTest) {
+      // Facebook supporters arrive as `support`.
+      if (
+        (alert.type === 'follow' || alert.type === 'subscription' || alert.type === 'support') &&
+        !item.isTest
+      ) {
         const key = `${alert.platform}:${alert.type}`;
         alert.streakCount = (this.streakCounts.get(key) ?? 0) + 1;
         this.streakCounts.set(key, alert.streakCount);
@@ -536,6 +549,9 @@ export class AutomationsEngineService extends Service {
     const automations = this.automationsService.state.automations.filter(a => a.enabled);
     const currentGame = this.getCurrentGame().toLowerCase();
     const evalState = alert ? { ...state, alert } : state;
+    // pendingEvents is cleared after this pass without re-evaluating, so the edge cache
+    // stores the settled result; otherwise a repeat of the same event is never newly met.
+    const settled = { ...state, pendingEvents: new Set<string>() };
 
     for (const automation of automations) {
       // Actions can await (e.g. wait_for_ms), so the switch may flip mid-pass.
@@ -580,7 +596,12 @@ export class AutomationsEngineService extends Service {
         const edgeKey = (r: { index: number; condition: TCondition }) =>
           `${automation.id}:${r.index}:${r.condition.type}`;
         const newlyMet = results.filter(r => r.status && cache.get(edgeKey(r)) !== true);
-        results.forEach(r => cache.set(edgeKey(r), r.status));
+        results.forEach(r =>
+          cache.set(
+            edgeKey(r),
+            ConditionsManager.evaluate({ condition: r.condition, state: settled, prevState }),
+          ),
+        );
         cache.set(anyKey, anyNow);
 
         if (newlyMet.length) {
