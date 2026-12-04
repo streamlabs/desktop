@@ -88,8 +88,8 @@ export interface ICustomizationServiceState {
   hideViewerCount: boolean;
   folderSelection: boolean;
   legacyAlertbox: boolean | null;
-  dockCollapsed: boolean;
-  dockSize: number;
+  livedockCollapsed: boolean;
+  livedockSize: number;
   eventsSize: number;
   controlsSize: number;
   performanceMode: boolean;
@@ -136,8 +136,8 @@ export class CustomizationState extends RealmObject {
   hideViewerCount: boolean;
   folderSelection: boolean;
   legacyAlertbox: boolean | null;
-  dockCollapsed: boolean;
-  dockSize: number;
+  livedockCollapsed: boolean;
+  livedockSize: number;
   eventsSize: number;
   controlsSize: number;
   performanceMode: boolean;
@@ -162,8 +162,8 @@ export class CustomizationState extends RealmObject {
       hideViewerCount: { type: 'bool', default: false },
       folderSelection: { type: 'bool', default: false },
       legacyAlertbox: { type: 'bool', default: false },
-      dockCollapsed: { type: 'bool', default: true },
-      dockSize: { type: 'double', default: 0 },
+      livedockCollapsed: { type: 'bool', default: true },
+      livedockSize: { type: 'double', default: 0 },
       eventsSize: { type: 'double', default: 156 },
       controlsSize: { type: 'double', default: 240 },
       performanceMode: { type: 'bool', default: false },
@@ -181,17 +181,18 @@ export class CustomizationState extends RealmObject {
   };
 
   /**
-   * `livedockSize` was renamed to `dockSize`. The old column is dropped by the schema change,
-   * so carry its value over for existing users. `livedockCollapsed` needs no migration because
-   * the dock is always collapsed on app start.
+   * Reverts the v4 rename of `livedockSize` to `dockSize` (schema version 5). Users who ran
+   * a v4 build have their size stored as `dockSize`, which this schema drops, so carry it back
+   * over. Users coming straight from v3 have no `dockSize`, and keep `livedockSize` as is.
+   * `livedockCollapsed` needs no migration because the dock is always collapsed on app start.
    */
   static onMigration(oldRealm: Realm, newRealm: Realm) {
-    const oldStates = oldRealm.objects<{ livedockSize?: number }>('CustomizationState');
-    const newStates = newRealm.objects<{ dockSize: number }>('CustomizationState');
+    const oldStates = oldRealm.objects<{ dockSize?: number }>('CustomizationState');
+    const newStates = newRealm.objects<{ livedockSize: number }>('CustomizationState');
 
     oldStates.forEach((oldState, i) => {
-      if (oldState.livedockSize != null && newStates[i]) {
-        newStates[i].dockSize = oldState.livedockSize;
+      if (oldState.dockSize != null && newStates[i]) {
+        newStates[i].livedockSize = oldState.dockSize;
       }
     });
   }
@@ -201,12 +202,6 @@ export class CustomizationState extends RealmObject {
 
     if (data) {
       const parsed = JSON.parse(data);
-
-      // Settings persisted by the pre-Realm service use the old names
-      if (parsed.livedockSize != null) parsed.dockSize = parsed.livedockSize;
-      if (parsed.livedockCollapsed != null) parsed.dockCollapsed = parsed.livedockCollapsed;
-      delete parsed.livedockSize;
-      delete parsed.livedockCollapsed;
 
       this.db.write(() => {
         Object.assign(this, parsed);
@@ -245,7 +240,7 @@ export class CustomizationService extends Service {
 
   init() {
     super.init();
-    this.launchDockCollapsed = this.state.dockCollapsed;
+    this.launchDockCollapsed = this.state.livedockCollapsed;
     this.setDockCollapsed(true); // dock is always collapsed on app start
     this.ensureCrashDumpFolder();
     this.setObsTheme();
@@ -322,7 +317,7 @@ export class CustomizationService extends Service {
   }
 
   setDockCollapsed(collapsed: boolean) {
-    this.setSettings({ dockCollapsed: collapsed });
+    this.setSettings({ livedockCollapsed: collapsed });
   }
 
   setHiddenViewerCount(hidden: boolean) {
