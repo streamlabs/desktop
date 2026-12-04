@@ -10,121 +10,70 @@ import { Subject } from 'rxjs';
 import { throttle } from 'lodash-decorators';
 import * as remote from '@electron/remote';
 
-import FFZSettings from 'components/windows/FFZSettings.vue';
-import {
-  NameFolder,
-  NameScene,
-  GoLiveWindow,
-  EditStreamWindow,
-  IconLibraryProperties,
-  ScreenCaptureProperties,
-  GuestCamProperties,
-  SharedComponentsLibrary,
-  SourceProperties,
-  RenameSource,
-  AdvancedStatistics,
-  ManageSceneCollections,
-  WidgetWindow,
-  CustomCodeWindow,
-  SafeMode,
-  AdvancedAudio,
-  SourceShowcase,
-  SourceFilters,
-  MediaGallery,
-  Projector,
-  AddSource,
-  WelcomeToPrime,
-  NotificationsAndNews,
-  PlatformAppPopOut,
-  RecentEventsWindow,
-  EditTransform,
-  EditAutomations,
-  KevinSupport,
-  Blank,
-  Main,
-  MultistreamChatInfo,
-  MarketingModal,
-  ReactiveDataEditorWindow,
-  Settings,
-  Troubleshooter,
-  SceneTransitions,
-} from 'components/shared/ReactComponentList';
-
-import SourcePropertiesDeprecated from 'components/windows/SourceProperties.vue';
-import GameOverlayEventFeed from 'components/windows/GameOverlayEventFeed';
-import EventFilterMenu from 'components/windows/EventFilterMenu';
-import OverlayPlaceholder from 'components/windows/OverlayPlaceholder';
-import BrowserSourceInteraction from 'components/windows/BrowserSourceInteraction';
-
-import MediaShare from 'components/widgets/MediaShare';
-import AlertBox from 'components/widgets/AlertBox.vue';
-import Poll from 'components/widgets/Poll';
-import ChatHighlight from 'components/widgets/ChatHighlight';
-
 import { byOS, OS } from 'util/operating-systems';
 import { UsageStatisticsService } from './usage-statistics';
 import { Inject } from 'services/core';
-import MessageBoxModal from 'components/shared/modals/MessageBoxModal';
-import Modal from 'components/shared/modals/Modal';
 
 const { ipcRenderer } = electron;
 const BrowserWindow = remote.BrowserWindow;
 const uuid = window['require']('uuid/v4');
 
-// This is a list of components that are registered to be
-// top level components in new child windows.
-export function getComponents() {
-  return {
-    Main,
-    Settings,
-    FFZSettings,
-    SceneTransitions,
-    RenameSource,
-    AddSource,
-    NameScene,
-    NameFolder,
-    SafeMode,
-    SourceProperties,
-    SourcePropertiesDeprecated,
-    SourceFilters,
-    Blank,
-    AdvancedAudio,
-    NotificationsAndNews,
-    Troubleshooter,
-    ManageSceneCollections,
-    Projector,
-    RecentEvents: RecentEventsWindow,
-    MediaGallery,
-    PlatformAppPopOut,
-    EditTransform,
-    EditAutomations,
-    KevinSupport,
-    OverlayPlaceholder,
-    BrowserSourceInteraction,
-    EventFilterMenu,
-    GameOverlayEventFeed,
-    AdvancedStatistics,
-    MultistreamChatInfo,
-    MediaShare,
-    AlertBox,
-    Poll,
-    ChatHighlight,
-    WelcomeToPrime,
-    GoLiveWindow,
-    EditStreamWindow,
-    IconLibraryProperties,
-    ScreenCaptureProperties,
-    GuestCamProperties,
-    SharedComponentsLibrary,
-    WidgetWindow,
-    CustomCodeWindow,
-    SourceShowcase,
-    MarketingModal,
-    ReactiveDataEditorWindow,
-  };
+// The components that can be shown as top level components in child / one-off windows,
+// mapped to the name of their React component (`components-react/index.ts`).
+// This file is loaded by the worker too, so it must not import UI code.
+const WINDOW_COMPONENTS = {
+  Main: 'Main',
+  Settings: 'Settings',
+  FFZSettings: 'FFZSettings',
+  SceneTransitions: 'SceneTransitions',
+  RenameSource: 'RenameSource',
+  AddSource: 'AddSource',
+  NameScene: 'NameScene',
+  NameFolder: 'NameFolder',
+  SafeMode: 'SafeMode',
+  SourceProperties: 'SourceProperties',
+  SourceFilters: 'SourceFilters',
+  Blank: 'Blank',
+  AdvancedAudio: 'AdvancedAudio',
+  NotificationsAndNews: 'NotificationsAndNews',
+  Troubleshooter: 'Troubleshooter',
+  ManageSceneCollections: 'ManageSceneCollections',
+  Projector: 'Projector',
+  RecentEvents: 'RecentEventsWindow',
+  MediaGallery: 'MediaGallery',
+  PlatformAppPopOut: 'PlatformAppPopOut',
+  EditTransform: 'EditTransform',
+  EditAutomations: 'EditAutomations',
+  KevinSupport: 'KevinSupport',
+  OverlayPlaceholder: 'OverlayPlaceholder',
+  BrowserSourceInteraction: 'BrowserSourceInteraction',
+  EventFilterMenu: 'EventFilterMenu',
+  GameOverlayEventFeed: 'GameOverlayEventFeed',
+  AdvancedStatistics: 'AdvancedStatistics',
+  MultistreamChatInfo: 'MultistreamChatInfo',
+  MediaShare: 'MediaShare',
+  AlertBox: 'AlertBox',
+  Poll: 'Poll',
+  ChatHighlight: 'ChatHighlight',
+  WelcomeToPrime: 'WelcomeToPrime',
+  GoLiveWindow: 'GoLiveWindow',
+  EditStreamWindow: 'EditStreamWindow',
+  IconLibraryProperties: 'IconLibraryProperties',
+  ScreenCaptureProperties: 'ScreenCaptureProperties',
+  GuestCamProperties: 'GuestCamProperties',
+  SharedComponentsLibrary: 'SharedComponentsLibrary',
+  WidgetWindow: 'WidgetWindow',
+  CustomCodeWindow: 'CustomCodeWindow',
+  SourceShowcase: 'SourceShowcase',
+  MarketingModal: 'MarketingModal',
+  ReactiveDataEditorWindow: 'ReactiveDataEditorWindow',
+} as const;
+
+export function getComponents(): Record<keyof typeof WINDOW_COMPONENTS, string> {
+  return WINDOW_COMPONENTS;
 }
 
-export type TWindowComponentName = keyof ReturnType<typeof getComponents> | '';
+export type TWindowComponentName = keyof typeof WINDOW_COMPONENTS | '';
 
 export interface IWindowOptions extends Electron.BrowserWindowConstructorOptions {
   componentName: TWindowComponentName;
@@ -167,10 +116,6 @@ interface IWindowsState {
   [windowId: string]: IWindowOptions;
 }
 
-export interface IModalOptions {
-  renderFn: Function | null;
-}
-
 const DEFAULT_WINDOW_OPTIONS: IWindowOptions = {
   componentName: '',
   scaleFactor: 1,
@@ -202,34 +147,6 @@ export class WindowsService extends StatefulService<IWindowsState> {
       isShown: false,
     },
   };
-
-  static modalOptions: IModalOptions = {
-    renderFn: null,
-  };
-
-  /**
-   * This event is happening when the modal has been shown or hidden
-   */
-  static modalChanged = new Subject<Partial<IModalOptions>>();
-
-  /**
-   * Show modal in the current window
-   * Use a static method instead actions so we can pass an non-serializable renderer method and support reactivity
-   */
-  static showModal(vm: Vue, renderFn: IModalOptions['renderFn']) {
-    // use `vm` to keep reactivity in the renderer function
-    const renderer = () => vm.$createElement(Modal, [renderFn()]);
-    this.modalChanged.next({ renderFn: renderer });
-  }
-
-  static hideModal() {
-    this.modalChanged.next({ renderFn: null });
-  }
-
-  static showMessageBox(vm: Vue, renderFn: Function) {
-    const renderer = () => vm.$createElement(MessageBoxModal, [renderFn()]);
-    this.showModal(vm, renderer);
-  }
 
   // This is a list of components that are registered to be
   // top level components in new child windows.

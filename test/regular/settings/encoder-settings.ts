@@ -9,7 +9,7 @@ import { VideoSettingsService } from '../../../app/services/settings-v2/video';
 import { ScenesService } from '../../../app/services/api/external-api/scenes';
 import { IAudioServiceApi } from '../../../app/services/audio';
 import { NotificationsService } from '../../../app/services/notifications';
-import { IObsListInput } from '../../../app/components/obs/inputs/ObsInput';
+import { IObsListInput } from '../../../app/services/sources/obs-properties';
 import { getApiClient } from '../../helpers/api-client';
 import { focusMain, focusWindow, getClient } from '../../helpers/modules/core';
 import { startRecording, stopRecording } from '../../helpers/modules/recording';

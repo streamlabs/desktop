@@ -17,10 +17,6 @@ export function importSocketIOClient() {
   return import('socket.io-client');
 }
 
-export function importBeaker() {
-  return import('streamlabs-beaker');
-}
-
 // Not slow but we import it in the component layer
 export function loadColorPicker() {
   return import('color-picker');

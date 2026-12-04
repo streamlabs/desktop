@@ -7,17 +7,17 @@ module.exports = {
     browser: true,
     es6: true,
   },
-  extends: ['plugin:vue/essential', 'airbnb-base', 'plugin:react-hooks/recommended'],
+  extends: ['airbnb-base', 'plugin:react-hooks/recommended'],
   globals: {
     Atomics: 'readonly',
     SharedArrayBuffer: 'readonly',
   },
+  parser: '@typescript-eslint/parser',
   parserOptions: {
     ecmaVersion: 2018,
-    parser: '@typescript-eslint/parser',
     sourceType: 'module',
   },
-  plugins: ['vue', '@typescript-eslint', 'prettier'],
+  plugins: ['@typescript-eslint', 'prettier'],
   rules: {
     'prettier/prettier': ERROR,
     '@typescript-eslint/no-implicit-any-catch': ERROR,
@@ -30,7 +30,6 @@ module.exports = {
     'react-hooks/exhaustive-deps': OFF,
 
     // "variable-name": [ERROR, "ban-keywords", "check-format", "allow-leading-underscore", "allow-pascal-case"],
-    // We do imports where our files are suffixed .vue and this rule would expect we import as e.g. MainVue
     'import-name': OFF,
     // TODO: fix instances instead
     'no-increment-decrement': OFF,

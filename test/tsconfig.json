@@ -39,7 +39,6 @@
       "socket.io-client",
       "tapable",
       "uuid",
-      "vue-tsx-support",
       "webdriverio/async"
     ]
   },

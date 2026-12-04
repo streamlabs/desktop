@@ -223,24 +223,30 @@ export function useInput<
   // Create validation rules
   const rules = createValidationRules(type, inputProps);
 
-  // pick props for the input wrapper
+  // pick props for the input wrapper.
+  // `key` stays in the list for the type, but is never read: React doesn't pass it in props
+  // and reading it only logs a dev warning
+  const WRAPPER_PROPS = [
+    'className',
+    'style',
+    'key',
+    'label',
+    'extra',
+    'labelCol',
+    'wrapperCol',
+    'disabled',
+    'readOnly',
+    'nowrap',
+    'layout',
+    'rules',
+    'tooltip',
+    'hidden',
+  ] as const;
   const wrapperAttrs = {
-    ...pick(inputProps, [
-      'className',
-      'style',
-      'key',
-      'label',
-      'extra',
-      'labelCol',
-      'wrapperCol',
-      'disabled',
-      'readOnly',
-      'nowrap',
-      'layout',
-      'rules',
-      'tooltip',
-      'hidden',
-    ]),
+    ...pick(
+      inputProps,
+      WRAPPER_PROPS.filter(prop => prop !== 'key') as typeof WRAPPER_PROPS[number][],
+    ),
     rules,
     'data-role': 'input-wrapper',
     name: inputId,

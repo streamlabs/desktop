@@ -17,21 +17,12 @@ import { AppService } from './services/app';
 import Utils from './services/utils';
 import electron from 'electron';
 import * as Sentry from '@sentry/browser';
-import * as Integrations from '@sentry/integrations';
-import VTooltip from 'v-tooltip';
-import Toasted from 'vue-toasted';
 import VueI18n from 'vue-i18n';
-import VModal from 'vue-js-modal';
-import VeeValidate from 'vee-validate';
-import ChildWindow from 'components/windows/ChildWindow';
-import OneOffWindow from 'components/windows/OneOffWindow.vue';
 import { UserService, setSentryContext } from 'services/user';
 import { getResource } from 'services';
 import * as obs from '../obs-api';
 import path from 'path';
 import util from 'util';
-import { Loader, Blank } from 'components/shared/ReactComponentList';
-import Main from 'components/windows/Main';
 import process from 'process';
 import { MetricsService } from 'services/metrics';
 import { UsageStatisticsService } from 'services/usage-statistics';
@@ -39,11 +30,11 @@ import * as remote from '@electron/remote';
 import { RealmService } from 'app-services';
 import { DiagnosticsService } from 'services/diagnostics';
 
-// // TODO: commented until we remove slap library
-// // For React Windows
-// import React from 'react';
-// import ReactDOM from 'react-dom';
-// import Main from 'components-react/windows/Main';
+import React from 'react';
+import ReactDOM from 'react-dom';
+// required instead of imported: the React code is type-checked by its own (stricter) tsconfig,
+// importing it here would type-check it with the settings of this one
+const { default: WindowRoot, setWindowRefreshing } = require('components-react/root/WindowShell');
 
 const { ipcRenderer } = electron;
 const slobsVersion = Utils.env.SLOBS_VERSION;
@@ -180,7 +171,6 @@ if (isProduction || process.env.SLOBS_REPORT_TO_SENTRY) {
 
       return isSampled || event.tags?.feature === 'highlighter' ? event : null;
     },
-    integrations: [new Integrations.Vue({ Vue })],
   });
 
   const oldConsoleError = console.error;
@@ -211,13 +201,6 @@ if (isProduction || process.env.SLOBS_REPORT_TO_SENTRY) {
 
 require('./app.g.less');
 require('./themes.g.less');
-
-// Initiates tooltips and sets their parent wrapper
-Vue.use(VTooltip);
-VTooltip.options.defaultContainer = '#mainWrapper';
-Vue.use(Toasted);
-Vue.use(VeeValidate); // form validations
-Vue.use(VModal);
 
 // Disable chrome default drag/drop behavior
 document.addEventListener('dragover', event => event.preventDefault());
@@ -335,55 +318,32 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const windowId = Utils.getCurrentUrlParams().windowId;
 
-  // // TODO: commented until we remove slap library
-  // if (windowId !== 'main') {
-  // create a root Vue component
-  const vm = new Vue({
-    i18n,
-    store,
-    el: '#app',
-    data: { isRefreshing: false },
-    methods: {
-      // refresh current window
-      startWindowRefresh() {
-        // set isRefreshing to true to unmount all components and destroy Displays
-        this.isRefreshing = true;
+  // refresh current window
+  const startWindowRefresh = () => {
+    // unmount all components and destroy Displays
+    setWindowRefreshing();
 
-        // unregister current window from the crash handler
-        ipcRenderer.send('unregister-in-crash-handler', { pid: process.pid });
+    // unregister current window from the crash handler
+    ipcRenderer.send('unregister-in-crash-handler', { pid: process.pid });
 
-        // give the window some time to finish unmounting before reload
-        Utils.sleep(100).then(() => {
-          window.location.reload();
-        });
-      },
-    },
-    render(h) {
-      if (this.isRefreshing) return h(Blank);
-      if (windowId === 'worker') return h(Blank);
-      if (windowId === 'main') return h(Main);
-      if (windowId === 'child') {
-        if (store.state.bulkLoadFinished && store.state.i18nReady) {
-          return h(ChildWindow);
-        }
+    // give the window some time to finish unmounting before reload
+    Utils.sleep(100).then(() => {
+      window.location.reload();
+    });
+  };
 
-        return h(Loader);
-      }
-      return h(OneOffWindow);
-    },
-  });
+  // render the root React component of the window
+  const appEl = document.getElementById('app') as HTMLElement;
+  // the root used to replace #app; `display: contents` keeps the same layout
+  appEl.style.display = 'contents';
+  ReactDOM.render(React.createElement(WindowRoot, { windowId }), appEl);
 
   // allow to refresh the window by pressing `F5` in the DevMode
   if (Utils.isDevMode()) {
     window.addEventListener('keyup', ev => {
-      if (ev.key === 'F5') vm.startWindowRefresh();
+      if (ev.key === 'F5') startWindowRefresh();
     });
   }
-  // // TODO: commented until we remove slap library
-  // } else {
-  //   // create a roote React component
-  //   ReactDOM.render(React.createElement(Main), document.getElementById('app'));
-  // }
 
   let mainWindowShowTime = 0;
   if (Utils.isMainWindow()) {

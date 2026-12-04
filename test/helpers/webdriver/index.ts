@@ -1,5 +1,4 @@
 /// <reference path="../../../app/index.d.ts" />
-/// <reference path="../../../app/jsx.d.ts" />
 import { ExecutionContext } from 'ava';
 import { getApiClient } from '../api-client';
 import { DismissablesService } from 'services/dismissables';
@@ -126,6 +125,10 @@ class Application {
     }
 
     this.process = ChildProcess.spawn(process.execPath, chromedriverArgs, {
+      // Chromedriver and the app it launches inherit these streams. Pipes that nobody reads fill
+      // up, and then the app's main process blocks forever on a synchronous stdout write (every
+      // log line is printed there), so all windows hang. The app log is in app.log anyway.
+      stdio: 'ignore',
       env: {
         NODE_ENV: 'test',
         SLOBS_CACHE_DIR: cacheDir,

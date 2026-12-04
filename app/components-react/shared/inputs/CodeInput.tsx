@@ -3,6 +3,13 @@ import { Input } from 'antd';
 import { InputComponent, TSlobsInputProps, useInput, useTextInput } from './inputs';
 import InputWrapper from './InputWrapper';
 import CodeMirror, { EditorFromTextArea } from 'codemirror';
+// CodeMirror add-ons used by the options below (`mode`, `keyMap: 'sublime'`). They used to be
+// loaded only by the legacy Vue CodeInput, which this editor implicitly relied on.
+import 'codemirror/mode/javascript/javascript.js';
+import 'codemirror/mode/css/css.js';
+import 'codemirror/mode/htmlmixed/htmlmixed.js';
+import 'codemirror/keymap/sublime';
+import './CodeInput.less';
 import { Services } from '../../service-provider';
 import { getDefined } from '../../../util/properties-type-guards';
 

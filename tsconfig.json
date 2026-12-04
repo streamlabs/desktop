@@ -37,8 +37,7 @@
       "semver",
       "socket.io-client",
       "tapable",
-      "uuid",
-      "vue-tsx-support"
+      "uuid"
     ]
   },
   "include": [

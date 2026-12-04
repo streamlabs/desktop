@@ -86,43 +86,6 @@ export class RealmObject {
   protected onCreated() {}
 
   /**
-   * This function is useful for binding a bunch of attributes reactively
-   * to objects in Realm. This is mostly useful for Vue class components.
-   * @param target The target object to bind to
-   * @param bindings A map of target keys to realm keys
-   * @returns An unbind function
-   * @deprecated Don't use this for new components or outside the context
-   * of Vue as it has bad type checking semantics. If you think you need this,
-   * come up with something better.
-   */
-  bindProps(target: Object, bindings: Dictionary<string>) {
-    const setProps = (_o?: DefaultObject, changes?: ObjectChangeSet<DefaultObject>) => {
-      // Nothing has changed
-      if (changes && !changes.deleted && changes.changedProperties?.length === 0) return;
-
-      Object.keys(bindings).forEach(key => {
-        // @ts-ignore
-        // this means the realm object is a complex shape like a dictionary
-        if (typeof this[bindings[key]] === 'object') {
-          // @ts-ignore
-          target[key] = this[bindings[key]].toJSON();
-        } else {
-          // @ts-ignore
-          target[key] = this[bindings[key]];
-        }
-      });
-    };
-
-    setProps();
-
-    this.realmModel.addListener(setProps);
-
-    return () => {
-      this.realmModel.removeListener(setProps);
-    };
-  }
-
-  /**
    * Useful for patching objects that have embedded objects
    * @param patch A deep patch
    */

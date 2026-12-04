@@ -36,7 +36,7 @@ other window is a UI client that *calls* services remotely.
    ┌─────────────────────────┐          ┌──────────────────────────────┐
    │ UI windows (renderers)  │          │  worker window (renderer)    │
    │ main / child / one-off  │          │  • runs ALL services         │
-   │ • Vue + React UI        │          │  • hosts obs-studio-node     │
+   │ • React UI              │          │  • hosts obs-studio-node     │
    │ • InternalApiClient     │          │  • executes calls; emits     │
    │   turns calls into IPC   │          │    results + events          │
    └────────────┬────────────┘          └───────────────┬──────────────┘
@@ -367,7 +367,7 @@ These are real, load‑bearing quirks an agent (or human) will trip over.
 | File | Responsibility |
 | --- | --- |
 | `main.js` | Electron main process: window creation, IPC routing, mutation relay, updater, logging, shutdown. |
-| `app/app.ts` | Renderer bootstrap; worker‑only OBS init; Realm connect; Vue root. |
+| `app/app.ts` | Renderer bootstrap; worker‑only OBS init; Realm connect; mounts the React root (`components-react/root/WindowShell.tsx`). |
 | `app/services/core/service.ts` | Singleton base, lifecycle, `actions` proxy. |
 | `app/services/core/injector.ts` | `@Inject()` and `getResource`. |
 | `app/services/core/stateful-service.ts` | Vuex‑backed services, `@mutation()`, mutation‑purity proxy, `ViewHandler`. |
