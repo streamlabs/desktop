@@ -3320,8 +3320,6 @@ export class StreamingService
         this.outputSettingsService.getRecordingAudioEncoderSettings(),
         `audio-encoder-recording-${display}`,
       );
-      // Simple standalone recording has always used 192 Kbps. Stream quality shares stream audio.
-      recording.audioEncoder.bitrate = 192;
 
       // to prevent reference errors, cast the recording instance
       this.contexts[display].recording = recording as ISimpleRecording;
