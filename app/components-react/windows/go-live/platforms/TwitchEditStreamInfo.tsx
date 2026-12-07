@@ -13,6 +13,10 @@ import AiHighlighterToggle from '../AiHighlighterToggle';
 import Badge from 'components-react/shared/DismissableBadge';
 import { EDismissable } from 'services/dismissables';
 import { CustomFieldsCheckbox } from '../CustomFieldsCheckbox';
+import { Alert } from 'antd';
+import { Services } from 'components-react/service-provider';
+import { useVuex } from 'components-react/hooks';
+import { EScaleType } from '../../../../../obs-api';
 import os from 'os';
 
 export const TwitchEditStreamInfo = InputComponent((p: IPlatformComponentParams<'twitch'>) => {
@@ -117,6 +121,17 @@ const TwitchOptionalFields = memo((p: IPlatformComponentParams<'twitch'>) => {
     return isDualStream || p.isStreamShiftMode || p.isLiveOutputEditingEnabled || p.isUpdateMode;
   }, [isDualStream, p.isStreamShiftMode, p.isLiveOutputEditingEnabled, p.isUpdateMode]);
 
+  // Enhanced broadcasting asks Twitch for the resolutions to encode, so Rescale Output is not used
+  const rescaleResolution = useVuex(() => {
+    const output = Services.SettingsService.views.values.Output;
+    if (output.Mode !== 'Advanced') return null;
+    // Mirrors OutputSettingsService.getGlobalRescaleSettings, including the legacy Rescale flag
+    const rescaleFilter =
+      output.RescaleFilter ?? (output.Rescale ? EScaleType.Bilinear : EScaleType.Disable);
+    if (rescaleFilter === EScaleType.Disable) return null;
+    return output.RescaleRes || null;
+  });
+
   return (
     <>
       <TwitchContentClassificationInput {...bind.contentClassificationLabels} layout={p.layout} />
@@ -153,6 +168,16 @@ const TwitchOptionalFields = memo((p: IPlatformComponentParams<'twitch'>) => {
           </InputWrapper>
         )}
       </div>
+      {enhancedBroadcastingEnabled && rescaleResolution && !p.isUpdateMode && (
+        <Alert
+          type="warning"
+          style={{ marginBottom: 16 }}
+          message={$t(
+            'Rescale Output (%{resolution}) is not used with enhanced broadcasting. Twitch chooses the stream resolutions based on the Output (Scaled) Resolution in Settings > Video.',
+            { resolution: rescaleResolution },
+          )}
+        />
+      )}
     </>
   );
 });
