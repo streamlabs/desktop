@@ -12,6 +12,8 @@ import path from 'path';
 import { ObjectSchema } from 'realm';
 import { Subject } from 'rxjs';
 import { InitAfter, Inject, Service } from 'services';
+import { $t } from 'services/i18n';
+import { ENotificationType, NotificationsService } from 'services/notifications';
 import { RealmObject } from 'services/realm';
 import { ISource } from 'services/sources';
 import { GAME_NAMES } from 'services/stream-avatar/engine/conditions';
@@ -133,6 +135,7 @@ export class VisionService extends Service {
   @Inject() sourcesService: SourcesService;
   @Inject() widgetsService: WidgetsService;
   @Inject() automationsService: AutomationsService;
+  @Inject() notificationsService: NotificationsService;
 
   enabledState = VisionEnabledState.inject();
   state = VisionState.inject();
@@ -447,23 +450,43 @@ export class VisionService extends Service {
   }
 
   private onSourceCreated(source: ISource) {
-    if (this.state.isRunning || this.enabledState.skipEnableForReactiveOverlays) return;
+    if (this.state.isRunning) return;
 
     // Smart browser sources are munged to type: 'browser_source' by OBS.
     // Check the manager type instead.
-    if (source.propertiesManagerType === 'smartBrowserSource') {
-      console.log('Reactive overlay added, enabling vision service');
-      this.setIsEnabled(true);
+    if (source.propertiesManagerType !== 'smartBrowserSource') return;
+
+    if (this.enabledState.skipEnableForReactiveOverlays) {
+      console.log('Reactive overlay added while setting disabled, notifying');
+      this.notifyReinstall($t('Reinstall Vision in order to use your new reactive overlay'));
+      return;
     }
+
+    console.log('Reactive overlay added, enabling vision service');
+    this.setIsEnabled(true);
   }
 
   private onWidgetCreated(type: WidgetType) {
-    if (this.state.isRunning || this.enabledState.skipEnableForGamePulse) return;
+    if (this.state.isRunning) return;
+    if (type !== WidgetType.GamePulseWidget) return;
 
-    if (type === WidgetType.GamePulseWidget) {
-      console.log('Game Pulse widget added, enabling vision service');
-      this.setIsEnabled(true);
+    if (this.enabledState.skipEnableForGamePulse) {
+      console.log('Game Pulse widget added while setting disabled, notifying');
+      this.notifyReinstall($t('Reinstall Vision in order to use your new Game Pulse widget'));
+      return;
     }
+
+    console.log('Game Pulse widget added, enabling vision service');
+    this.setIsEnabled(true);
+  }
+
+  private notifyReinstall(message: string) {
+    this.notificationsService.push({
+      type: ENotificationType.INFO,
+      lifeTime: 8000,
+      showTime: false,
+      message,
+    });
   }
 
   private onAutomationCreated() {
