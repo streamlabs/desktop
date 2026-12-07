@@ -16,7 +16,8 @@ body {
   position: relative;
 }
 
-#mainWrapper .react {
+#mainWrapper .react,
+body > div > .ant-modal-root {
   // justify all inputs of form to the right in the modal footer
   .ant-modal-footer .ant-form-inline {
     justify-content: flex-end;
@@ -58,8 +59,16 @@ body {
   .ant-btn-dangerous {
     color: var(--paragraph);
     background-color: var(--red);
-    &:hover,
+    border-color: var(--red);
+
     &:focus {
+      color: var(--paragraph);
+      background-color: var(--red);
+      border-color: var(--border);
+    }
+
+    &:hover {
+      color: var(--red);
       background-color: var(--red-semi);
       border-color: var(--red);
     }
