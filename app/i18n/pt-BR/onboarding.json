@@ -158,5 +158,8 @@
   "Log Out?": "Log Out?",
   "Only have one screen? Perfect! Enable our in-game overlay to make sure you catch every chat message and stream event that happens while you get your game on. You can enable this feature in the ‘Game Overlay’ tab of the settings menu.": "Only have one screen? Perfect! Enable our in-game overlay to make sure you catch every chat message and stream event that happens while you get your game on. You can enable this feature in the ‘Game Overlay’ tab of the settings menu.",
   "Something went wrong while importing. Please try again or skip to the next step.": "Something went wrong while importing. Please try again or skip to the next step.",
-  "While we import your settings and scenes, check out these great features unique to Streamlabs": "While we import your settings and scenes, check out these great features unique to Streamlabs"
+  "While we import your settings and scenes, check out these great features unique to Streamlabs": "While we import your settings and scenes, check out these great features unique to Streamlabs",
+  "Access was declined. Enable Streamlabs Desktop in System Settings → Privacy & Security, then return here.": "Access was declined. Enable Streamlabs Desktop in System Settings → Privacy & Security, then return here.",
+  "Open Camera Settings": "Open Camera Settings",
+  "Open Microphone Settings": "Open Microphone Settings"
 }
