@@ -114,6 +114,8 @@ class SourceSelectorController {
   }
 
   get nodeData(): ISourceMetadata[] {
+    // The active scene can briefly be unresolvable while state syncs between windows
+    if (!this.scenesService.views.activeScene) return [];
     return this.scene.getSourceSelectorNodes().map(node => {
       const itemsForNode = this.scene.getItemsForNode(node.id);
       const toggleAll = !!this.dualOutputService.views.sceneNodeMaps[this.scene.id];
