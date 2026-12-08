@@ -61,10 +61,14 @@ function SupportLinks(p: { inline?: boolean; links: TSupportLink[] }) {
 }
 
 function QuickfixSection() {
-  const { AutoOptimizerService, UserService } = Services;
-  const { isPrime } = useVuex(() => ({
+  const { AutoOptimizerService, StreamingService, UserService } = Services;
+  const { isPrime, isCustomIngestDualOutput } = useVuex(() => ({
     isPrime: UserService.views.isPrime,
+    isCustomIngestDualOutput: StreamingService.views.isCustomIngestDualOutput,
   }));
+  const customIngestWarning = $t(
+    'Auto Optimizer is unavailable for Dual Output with Custom Ingest.',
+  );
 
   async function runAutoOptimizer() {
     try {
@@ -78,6 +82,7 @@ function QuickfixSection() {
           'Stop streaming, recording, or Replay Buffer before running Auto Optimizer.',
         ),
         hdr: $t('Auto Optimizer is not available while a 10-bit video format is configured.'),
+        'custom-ingest-dual-output': customIngestWarning,
         'no-destinations': $t(
           'Connect at least one streaming destination before running Auto Optimizer.',
         ),
@@ -116,12 +121,17 @@ function QuickfixSection() {
 
         <div className={styles.quickfixGroup}>
           <h3>{$t('Optimize your stream settings')}</h3>
-          <p>{$t('Optimize your stream quality with settings that fit your hardware.')}</p>
+          <p>
+            {isCustomIngestDualOutput
+              ? customIngestWarning
+              : $t('Optimize your stream quality with settings that fit your hardware.')}
+          </p>
           <SupportLinks
             links={[
               {
                 label: $t('Run Auto Optimizer'),
                 icon: 'fas fa-play',
+                disabled: isCustomIngestDualOutput,
                 onClick: runAutoOptimizer,
               },
               {

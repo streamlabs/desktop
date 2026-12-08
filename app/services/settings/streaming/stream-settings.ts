@@ -2,6 +2,7 @@ import { ISettingsSubCategory, SettingsService } from 'services/settings';
 import { Inject } from 'services/core/injector';
 import { InitAfter, mutation, PersistentStatefulService, ViewHandler } from '../../core';
 import { UserService } from 'services/user';
+import { DualOutputService } from 'services/dual-output';
 import { TPlatform, getPlatformService } from 'services/platforms';
 import pick from 'lodash/pick';
 import invert from 'lodash/invert';
@@ -79,6 +80,7 @@ interface IStreamSettingsState {
   warnNoVideoSources: boolean;
 
   goLiveSettings?: ISavedGoLiveSettings | null;
+  customIngestVertical?: { server: string; key: string };
 }
 
 /**
@@ -120,6 +122,7 @@ const platformToServiceNameMap: { [key in TPlatform]: string } = {
 export class StreamSettingsService extends PersistentStatefulService<IStreamSettingsState> {
   @Inject() private settingsService: SettingsService;
   @Inject() private userService: UserService;
+  @Inject() private dualOutputService: DualOutputService;
   @Inject() private platformAppsService: PlatformAppsService;
   @Inject() private streamSettingsService: StreamSettingsService;
   @Inject() private streamingService: StreamingService;
@@ -162,6 +165,7 @@ export class StreamSettingsService extends PersistentStatefulService<IStreamSett
       'description',
       'warnNoVideoSources',
       'goLiveSettings',
+      'customIngestVertical',
     ];
     localStorageSettings.forEach(prop => {
       if (prop in patch) {
@@ -283,6 +287,51 @@ export class StreamSettingsService extends PersistentStatefulService<IStreamSett
     this.settingsService.setSettings(streamName, formData);
   }
 
+  enableCustomIngest() {
+    if (this.streamingService.views.isStreaming) return;
+
+    this.setSettings({ protectedModeEnabled: false, streamType: 'rtmp_custom' });
+    this.disableDualOutputIfCustomIngestIsUnsupported();
+  }
+
+  enableProtectedMode() {
+    if (this.streamingService.views.isStreaming) return;
+
+    this.setSettings({ protectedModeEnabled: true, key: '', streamType: 'rtmp_common' });
+  }
+
+  setCustomIngestObsSettings(formData: ISettingsSubCategory[]) {
+    if (this.streamingService.views.isStreaming || this.protectedModeEnabled) return;
+
+    this.setObsStreamSettings(formData);
+    this.disableDualOutputIfCustomIngestIsUnsupported();
+  }
+
+  setCustomIngestVertical(
+    patch: Partial<NonNullable<IStreamSettingsState['customIngestVertical']>>,
+  ) {
+    if (
+      this.streamingService.views.isStreaming ||
+      !this.views.isCustomIngestDualOutputEligible ||
+      !this.dualOutputService.views.dualOutputMode
+    ) {
+      return;
+    }
+
+    this.SET_LOCAL_STORAGE_SETTINGS({
+      customIngestVertical: { server: '', key: '', ...this.state.customIngestVertical, ...patch },
+    });
+  }
+
+  private disableDualOutputIfCustomIngestIsUnsupported() {
+    if (
+      this.dualOutputService.views.dualOutputMode &&
+      !this.views.isCustomIngestDualOutputEligible
+    ) {
+      this.dualOutputService.setDualOutputModeIfPossible(false, true);
+    }
+  }
+
   get protectedModeEnabled(): boolean {
     return this.userService.isLoggedIn && this.state.protectedModeEnabled;
   }
@@ -340,6 +389,7 @@ export class StreamSettingsService extends PersistentStatefulService<IStreamSett
        * will have the Go Live settings from the old account until the app restarts.
        */
       goLiveSettings: null,
+      customIngestVertical: { server: '', key: '' },
     });
   }
 
@@ -407,6 +457,14 @@ export class StreamSettingsService extends PersistentStatefulService<IStreamSett
 class StreamSettingsView extends ViewHandler<IStreamSettingsState> {
   private get settingsViews() {
     return this.getServiceViews(SettingsService);
+  }
+
+  get isCustomIngestDualOutputEligible(): boolean {
+    return (
+      !this.protectedModeEnabled &&
+      this.getServiceViews(UserService).isPrime &&
+      this.settingsViews.values.Stream?.streamType === 'rtmp_custom'
+    );
   }
 
   get obsStreamSettings(): ISettingsSubCategory[] {

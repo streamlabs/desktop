@@ -91,6 +91,7 @@ export class StreamInfoView<T extends Object> extends ViewHandler<T> {
   }
 
   get customDestinations() {
+    if (this.isCustomIngestDualOutput) return [];
     return this.settings.customDestinations || [];
   }
 
@@ -153,8 +154,7 @@ export class StreamInfoView<T extends Object> extends ViewHandler<T> {
    * Returns a list of enabled for streaming platforms
    */
   get enabledPlatforms(): TPlatform[] {
-    // Unprotected mode has one OBS destination. Only the Twitch metadata flow
-    // may use a linked account; saved protected-mode targets are not active.
+    // Only the single-output Twitch metadata flow uses a linked account in Custom Ingest.
     if (!this.protectedModeEnabled) return this.isTwitchUnprotectedStream ? ['twitch'] : [];
     return this.getEnabledPlatforms(this.settings.platforms);
   }
@@ -187,6 +187,7 @@ export class StreamInfoView<T extends Object> extends ViewHandler<T> {
   get isTwitchUnprotectedStream() {
     return (
       !this.protectedModeEnabled &&
+      !this.isCustomIngestDualOutput &&
       this.userView.isLoggedIn &&
       this.isPlatformLinked('twitch') &&
       isTwitchStreamDestination(this.streamSettingsView.settings)
@@ -287,7 +288,7 @@ export class StreamInfoView<T extends Object> extends ViewHandler<T> {
    * Returns if the non-ultra user has a valid display assignment to go live
    */
   get hasValidDisplayAssignment(): boolean {
-    // Custom ingest uses one OBS destination, independent of saved platform/display assignments.
+    // Custom Ingest endpoints are configured in Stream Settings.
     if (!this.protectedModeEnabled) return true;
 
     if (this.userView.isPrime) {
@@ -395,7 +396,10 @@ export class StreamInfoView<T extends Object> extends ViewHandler<T> {
    * Returns if the user can edit live outputs mid-stream.
    */
   get isLiveOutputEditingEnabled(): boolean {
-    if (!this.incrementalRolloutView.featureIsEnabled(EAvailableFeatures.liveOutputEditing)) {
+    if (
+      this.isCustomIngestDualOutput ||
+      !this.incrementalRolloutView.featureIsEnabled(EAvailableFeatures.liveOutputEditing)
+    ) {
       return false;
     }
     return this.settings.liveOutputEditing ?? false;
@@ -472,9 +476,16 @@ export class StreamInfoView<T extends Object> extends ViewHandler<T> {
    * Returns if dual output mode is on. Dual output mode is only available to logged in users
    */
   get isDualOutputMode(): boolean {
-    if (!this.protectedModeEnabled || !this.userView.isLoggedIn || !this.info) return false;
-    if (!this.dualOutputView.dualOutputMode) return false;
-    return this.shouldSetupDualOutput;
+    if (!this.userView.isLoggedIn || !this.info || !this.dualOutputView.dualOutputMode) {
+      return false;
+    }
+    return this.protectedModeEnabled
+      ? this.shouldSetupDualOutput
+      : this.streamSettingsView.isCustomIngestDualOutputEligible;
+  }
+
+  get isCustomIngestDualOutput(): boolean {
+    return !this.protectedModeEnabled && this.isDualOutputMode;
   }
 
   /**
@@ -535,6 +546,11 @@ export class StreamInfoView<T extends Object> extends ViewHandler<T> {
    * Returns the enabled destinations according to their assigned display
    */
   get activeDisplayDestinations(): TDisplayDestinations {
+    if (this.isCustomIngestDualOutput) {
+      const horizontal = this.streamSettingsView.settings.server;
+      const vertical = this.streamSettingsView.state.customIngestVertical?.server;
+      return { horizontal: horizontal ? [horizontal] : [], vertical: vertical ? [vertical] : [] };
+    }
     return this.customDestinations.reduce(
       (displayDestinations: TDisplayDestinations, destination: ICustomStreamDestination) => {
         if (destination.enabled && !destination.dualStream) {
@@ -606,20 +622,9 @@ export class StreamInfoView<T extends Object> extends ViewHandler<T> {
   }
 
   get verticalStream() {
-    // convert dual stream custom destinations to platforms for analytics
-    const verticalDestinations = this.customDestinations.reduce(
-      (displayDestinations: string[], destination: ICustomStreamDestination) => {
-        // skip destinations created for dual stream because they are already included in activeDisplayPlatforms
-        if (!destination.dualStream && destination.display === 'vertical' && destination.enabled) {
-          displayDestinations.push(destination.url);
-        }
-
-        return displayDestinations;
-      },
-      [],
+    return this.activeDisplayDestinations.vertical.concat(
+      this.activeDisplayPlatforms.vertical as string[],
     );
-
-    return verticalDestinations.concat(this.activeDisplayPlatforms.vertical as string[]);
   }
 
   get hasDualStream() {

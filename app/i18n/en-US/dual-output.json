@@ -1,6 +1,7 @@
 {
   "Toggle horizontal display": "Toggle horizontal display",
   "Toggle vertical display": "Toggle vertical display",
+  "Enter an RTMP server URL and stream key for the %{display} output in Settings > Stream.": "Enter an RTMP server URL and stream key for the %{display} output in Settings > Stream.",
   "Error stopping stream: default streams do not exist.": "Error stopping stream: default streams do not exist.",
   "The stream key is missing for the %{display} output. Please configure your streaming settings.": "The stream key is missing for the %{display} output. Please configure your streaming settings."
 }

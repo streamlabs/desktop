@@ -2004,6 +2004,25 @@ export class StreamingService
   }
 
   async finishStartStreaming(): Promise<unknown> {
+    if (this.views.isCustomIngestDualOutput) {
+      for (const display of ['horizontal', 'vertical'] as const) {
+        const { server, key } = this.getOutputStreamSettings(display);
+        if (!/^rtmps?:\/\/[^/\s]+/i.test(server) || !key?.trim()) {
+          const message = $t(
+            'Enter an RTMP server URL and stream key for the %{display} output in Settings > Stream.',
+            { display: display === 'horizontal' ? $t('Horizontal') : $t('Vertical') },
+          );
+          this.notificationsService.push({
+            type: ENotificationType.WARNING,
+            lifeTime: 6000,
+            message,
+          });
+          throwStreamError('DUAL_OUTPUT_SETUP_FAILED', undefined, message);
+        }
+      }
+      await this.videoSettingsService.flushPendingCanvasSettings();
+      this.RESET_STREAM_INFO();
+    }
     if (!this.streamSettingsService.protectedModeEnabled) {
       if (this.streamSettingsService.settings.streamType === 'rtmp_common') {
         // Older profiles may contain a server from another service. Let OSN normalize
@@ -2049,7 +2068,48 @@ export class StreamingService
       }
     }
 
+    const isCustomIngestDualOutput = this.views.isCustomIngestDualOutput;
+    const rawAudioTrack = isCustomIngestDualOutput ? this.getStreamingAudioTrack() : undefined;
     this.powerSaveId = remote.powerSaveBlocker.start('prevent-display-sleep');
+
+    if (isCustomIngestDualOutput) {
+      const powerSaveId = this.powerSaveId;
+      const rejectStart = this.rejectStartStreaming;
+      void this.validateOrCreateOutputInstance({
+        display: 'vertical',
+        type: 'streaming',
+        audioTrack: rawAudioTrack,
+        start: true,
+      }).catch((error: unknown) => rejectStart({ display: 'vertical', error }));
+
+      return startStreamingPromise.catch(
+        async (failure?: { display: TDisplayType; error: unknown }) => {
+          if (this.powerSaveId === powerSaveId && remote.powerSaveBlocker.isStarted(powerSaveId)) {
+            remote.powerSaveBlocker.stop(powerSaveId);
+          }
+          // Asynchronous OBS signal errors already report the error and stop the outputs.
+          if (failure === undefined) throw failure;
+
+          const { display, error } = failure;
+          this.createOBSError(
+            EOBSOutputType.Streaming,
+            display,
+            EOBSOutputSignal.Start,
+            EOutputCode.Error,
+            error instanceof Error
+              ? error.message
+              : $t('An unknown error occurred while starting the stream. Please try again.'),
+          );
+          for (const output of ['horizontal', 'vertical'] as const) {
+            if (this.state.status[output].streaming !== EStreamingState.Offline) {
+              this.contexts[output].streaming?.stop(true);
+            }
+          }
+          await this.handleDestroyOutputContexts(display);
+          throw error;
+        },
+      );
+    }
 
     // start dual output
     if (this.views.isDualOutputMode) {
@@ -2376,13 +2436,18 @@ export class StreamingService
       // has started. The start streaming promise resolves when the horizontal stream starts because the horizontal stream is the
       // last streaming instance created
       if (context === 'vertical') {
-        await this.validateOrCreateOutputInstance({
-          display: 'horizontal',
-          type: 'streaming',
-          audioTrack: this.getStreamingAudioTrack(),
-          context: 'horizontal',
-          start: true,
-        });
+        try {
+          await this.validateOrCreateOutputInstance({
+            display: 'horizontal',
+            type: 'streaming',
+            audioTrack: this.getStreamingAudioTrack(),
+            context: 'horizontal',
+            start: true,
+          });
+        } catch (error: unknown) {
+          if (!this.views.isCustomIngestDualOutput) throw error;
+          this.rejectStartStreaming({ display: 'horizontal', error });
+        }
       }
 
       if (context === 'horizontal') {
@@ -2936,6 +3001,7 @@ export class StreamingService
       try {
         this.startStreamingOutput(contextName);
       } catch (e: unknown) {
+        if (this.views.isCustomIngestDualOutput) throw e;
         console.error('Error starting streaming:', e);
         // Surface YouTube vertical display error to the user
         if (this.views.isYouTubeDualStreaming && display === 'vertical') {
@@ -2965,14 +3031,24 @@ export class StreamingService
     return Promise.resolve(this.contexts[contextName].streaming);
   }
 
+  private getOutputStreamSettings(display: TDisplayType) {
+    if (display === 'horizontal') return this.settingsService.views.values.Stream;
+    if (this.views.isCustomIngestDualOutput) {
+      const vertical = this.streamSettingsService.state.customIngestVertical;
+      return {
+        streamType: 'rtmp_custom',
+        server: vertical?.server ?? '',
+        key: vertical?.key ?? '',
+      };
+    }
+    return this.settingsService.views.values.StreamSecond;
+  }
+
   private configureStreamingService(contextName: TOutputContext, display: TDisplayType) {
     const streaming = this.contexts[contextName].streaming;
     if (!streaming) throw new Error(`No streaming instance for ${contextName}`);
 
-    const streamSettings =
-      display === 'horizontal'
-        ? this.settingsService.views.values.Stream
-        : this.settingsService.views.values.StreamSecond;
+    const streamSettings = this.getOutputStreamSettings(display);
 
     let service: IService | undefined;
     try {
@@ -2990,7 +3066,11 @@ export class StreamingService
           ServiceFactory.destroy(legacyService);
         }
         service.update(streamSettings);
-      } else if (!this.views.protectedModeEnabled && this.isStreamingInstance(streaming)) {
+      } else if (
+        !this.views.protectedModeEnabled &&
+        (display === 'horizontal' || !this.views.isCustomIngestDualOutput) &&
+        this.isStreamingInstance(streaming)
+      ) {
         service = ServiceFactory.legacySettings;
         service.update(streamSettings);
       } else {
@@ -3392,7 +3472,7 @@ export class StreamingService
     const display = this.isDisplayContext(contextName) ? contextName : 'horizontal';
     const settings =
       type === 'streaming'
-        ? this.outputSettingsService.getStreamingSettings(display)
+        ? this.getStreamingOutputSettings(display)
         : this.outputSettingsService.getRecordingSettings(display);
 
     const instance = this.contexts[contextName][type];
@@ -3466,6 +3546,11 @@ export class StreamingService
 
     const display: TDisplayType = contextName === 'vertical' ? 'vertical' : 'horizontal';
     return autoOptimizerStandardOutputForDisplay(profile, display);
+  }
+
+  private getStreamingOutputSettings(display: TDisplayType) {
+    const settings = this.outputSettingsService.getStreamingSettings(display);
+    return this.views.isCustomIngestDualOutput ? { ...settings, enableTwitchVOD: false } : settings;
   }
 
   /** Install a fresh attempt's callback on the current streaming instance. */
@@ -4234,7 +4319,7 @@ export class StreamingService
           // Refresh destination and VOD settings without replacing shared encoders.
           const stream = this.contexts[context].streaming;
           if (!stream) throw new Error(`No streaming instance for ${context}`);
-          const outputSettings = this.outputSettingsService.getStreamingSettings(display);
+          const outputSettings = this.getStreamingOutputSettings(display);
           stream.enableTwitchVOD = outputSettings.enableTwitchVOD ?? false;
           if (this.isAdvancedStreaming(stream)) {
             const twitchTrack =
@@ -4259,6 +4344,7 @@ export class StreamingService
           this.contexts[context][type]?.start();
         }
       } catch (e: unknown) {
+        if (type === 'streaming' && this.views.isCustomIngestDualOutput) throw e;
         console.error(`Error starting validated ${type} instance:`, e);
 
         const outputType =
@@ -4644,6 +4730,10 @@ export class StreamingService
    * Prefill fields with data if `prepopulateOptions` provided
    */
   showGoLiveWindow(prepopulateOptions?: IGoLiveSettings['prepopulateOptions']) {
+    if (this.views.isCustomIngestDualOutput) {
+      this.settingsService.showSettings('Stream');
+      return;
+    }
     const height = 800;
     const width = 910;
 
@@ -4892,10 +4982,7 @@ export class StreamingService
       display = this.views.getPlatformDisplayType('twitch');
     }
 
-    const settings =
-      display === 'vertical'
-        ? this.settingsService.views.values.StreamSecond
-        : this.settingsService.views.values.Stream;
+    const settings = this.getOutputStreamSettings(display);
 
     if (!settings.key) return 'key';
 
@@ -5190,7 +5277,7 @@ export class StreamingService
     }
 
     // Verify vertical stream key exists
-    if (info.service === 'vertical' && this.settingsService.views.values.StreamSecond.key === '') {
+    if (info.service === 'vertical' && this.getOutputStreamSettings('vertical').key === '') {
       return true;
     }
 
