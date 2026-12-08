@@ -275,6 +275,14 @@ export class StreamInfoView<T extends Object> extends ViewHandler<T> {
     ) as TPlatform[];
   }
 
+  isCustomOnlySelectionAllowed(customDestinations = this.customDestinations): boolean {
+    return (
+      this.userView.isPrime &&
+      this.isDualOutputMode &&
+      customDestinations.some(destination => destination.enabled && !destination.dualStream)
+    );
+  }
+
   /*
    * Returns if the non-ultra user has a valid display assignment to go live
    */
@@ -799,15 +807,12 @@ export class StreamInfoView<T extends Object> extends ViewHandler<T> {
     const platforms = this.applyCommonFields(destinations);
 
     const savedGoLiveSettings = this.streamSettingsView.state.goLiveSettings;
+    const customDestinations = savedGoLiveSettings?.customDestinations || [];
 
-    /*
-     * TODO: this should be done as a migration, if needed, but having it
-     * here seems to ensure we always have a primary platform, no app restart needed.
-     * we would ideally run this only if restream can be enabled, but multistream tests fail if we get that specific
-     */
-    const areNoPlatformsEnabled = () => Object.values(platforms!).every(p => !p.enabled);
-
-    if (areNoPlatformsEnabled()) {
+    if (
+      Object.values(platforms).every(platform => !platform.enabled) &&
+      !this.isCustomOnlySelectionAllowed(customDestinations)
+    ) {
       const primaryPlatform = this.userView.auth?.primaryPlatform;
       if (primaryPlatform && platforms[primaryPlatform]) {
         platforms[primaryPlatform]!.enabled = true;
@@ -818,7 +823,7 @@ export class StreamInfoView<T extends Object> extends ViewHandler<T> {
       platforms,
       advancedMode: !!this.streamSettingsView.state.goLiveSettings?.advancedMode,
       optimizedProfile: undefined,
-      customDestinations: savedGoLiveSettings?.customDestinations || [],
+      customDestinations,
       recording: savedGoLiveSettings?.recording || 'horizontal',
       streamShift: savedGoLiveSettings?.streamShift || false,
       liveOutputEditing: this.savedLiveOutputEditing,

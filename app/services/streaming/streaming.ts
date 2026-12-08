@@ -594,12 +594,19 @@ export class StreamingService
      * SET DUAL OUTPUT SETTINGS
      */
     if (this.views.isDualOutputMode) {
-      // This handles setting up displays that are streaming to a single target.
-      // Note: Because the horizontal video context is the default, it does not need
-      // to be validated.
-
       try {
         await this.runCheck('setupDualOutput', async () => {
+          // Hotkeys and API clients can start without the Go Live window's display check.
+          if (!platforms.length && !this.views.hasValidDisplayAssignment) {
+            throwStreamError(
+              'DUAL_OUTPUT_SETUP_FAILED',
+              undefined,
+              $t(
+                'To use Dual Output you must stream to at least one horizontal and one vertical platform.',
+              ),
+            );
+          }
+
           // If a custom destination is enabled for single streaming to the vertical display
           // move the OBS context to custom ingest mode (when multistreaming this is
           // handled by the restream service). Get the current settings for custom destinations
