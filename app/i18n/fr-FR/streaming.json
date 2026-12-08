@@ -197,7 +197,7 @@
   "Multichat Platform Support": "Prise en charge de la plateforme de chat Multichat",
   "You have selected %{colorFormat} as Color Format. Formats other than NV12 and P010 are commonly used for recording, and might incur high CPU usage or the streaming platform might not support it. Go to Settings -> Advanced -> Video to review.": "Tu as sélectionné %{colorFormat} comme format de couleur. Les formats autres que NV12 et P010 sont couramment utilisés pour l’enregistrement et peuvent entraîner une utilisation élevée du CPU ou bien la plateforme de streaming peut ne pas les prendre en charge. Va dans Paramètres -> Avancés -> Vidéo à revoir.",
   "Selective Recording Enabled": "Enregistrement sélectif activé",
-  "Selective Recording only works with horizontal sources and disables editing the vertical output scene. Please disable Selective Recording to go live with Dual Output.": "L’enregistrement sélectif est uniquement compatible avec les sources horizontales et désactive la modification de la scène de sortie verticale. Désactive l’enregistrement sélectif pour pouvoir utiliser Dual Output.",
+  "Selective Recording only works with horizontal sources. Vertical sources will not show in your recording.": "Selective Recording only works with horizontal sources. Vertical sources will not show in your recording.",
   "Studio Mode Enabled": "Mode studio activé",
   "Cannot toggle Dual Output while in Studio Mode. Please disable Studio Mode to go live with Dual Output.": "Impossible de basculer sur Dual Output en étant en mode studio. Désactive le mode studio pour pouvoir utiliser Dual Output.",
   "Dual Output Enabled": "Dual Output Enabled",
