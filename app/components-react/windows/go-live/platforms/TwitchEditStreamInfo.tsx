@@ -171,6 +171,7 @@ const TwitchOptionalFields = memo((p: IPlatformComponentParams<'twitch'>) => {
       {enhancedBroadcastingEnabled && rescaleResolution && !p.isUpdateMode && (
         <Alert
           type="warning"
+          data-name="rescale-output-warning"
           style={{ marginBottom: 16 }}
           message={$t(
             'Rescale Output (%{resolution}) is not used with enhanced broadcasting. Twitch chooses the stream resolutions based on the Output (Scaled) Resolution in Settings > Video.',
