@@ -35,6 +35,8 @@
   "Uninstall Vision?": "Uninstall Vision?",
   "This will turn off Vision and delete its installed files.": "This will turn off Vision and delete its installed files.",
   "Uninstall": "Uninstall",
+  "Reinstall Vision in order to use your new reactive overlay": "Reinstall Vision in order to use your new reactive overlay",
+  "Reinstall Vision in order to use your new Game Pulse widget": "Reinstall Vision in order to use your new Game Pulse widget",
   "Active Process": "활성 프로세스",
   "Selected Game": "선택된 게임",
   "There was an error installing Streamlabs Vision.": "There was an error installing Streamlabs Vision.",
