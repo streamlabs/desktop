@@ -13,6 +13,21 @@ import { $t } from 'services/i18n';
 import { ipcMain, ipcRenderer } from 'electron';
 import { ViewHandler } from 'services/core';
 
+// The pinned OSN declarations before the monitoring fix only name modes 0–2.
+export const monitoringOnlyDisabled = 3 as obs.EMonitoringType;
+
+export function restoreMonitoringType(type: obs.EMonitoringType, monitoringEnabled?: boolean) {
+  return type === obs.EMonitoringType.MonitoringOnly && monitoringEnabled === false
+    ? monitoringOnlyDisabled
+    : type;
+}
+
+function hasMonitoringToggle(
+  input: obs.IInput,
+): input is obs.IInput & { setMonitoringEnabled(enabled: boolean): obs.EMonitoringType } {
+  return typeof (input as { setMonitoringEnabled?: unknown }).setMonitoringEnabled === 'function';
+}
+
 export enum E_AUDIO_CHANNELS {
   OUTPUT_1 = 1,
   OUTPUT_2 = 2,
@@ -278,6 +293,11 @@ export class AudioService extends StatefulService<IAudioSourcesState> {
         }
       } else if (name === 'muted') {
         this.sourcesService.setMuted(sourceId, value as typeof newPatch['muted']);
+      } else if (name === 'monitoringType' && value === monitoringOnlyDisabled) {
+        obsInput.monitoringType = hasMonitoringToggle(obsInput)
+          ? monitoringOnlyDisabled
+          : obs.EMonitoringType.MonitoringOnly;
+        newPatch.monitoringType = obsInput.monitoringType;
       } else {
         // TODO: index
         // @ts-ignore
@@ -287,6 +307,31 @@ export class AudioService extends StatefulService<IAudioSourcesState> {
 
     this.UPDATE_AUDIO_SOURCE(sourceId, newPatch);
     this.audioSourceUpdated.next(this.state.audioSources[sourceId]);
+  }
+
+  static setMonitoringEnabled(sourceId: string, enabled: boolean) {
+    const audio = AudioService.instance;
+    const source = audio.views.getSource(sourceId);
+    if (!source) return;
+    const input = source.source.getObsInput();
+    if (hasMonitoringToggle(input)) {
+      const monitoringType = input.setMonitoringEnabled(enabled);
+      if (monitoringType !== source.monitoringType) {
+        audio.UPDATE_AUDIO_SOURCE(sourceId, { monitoringType });
+        audio.audioSourceUpdated.next(audio.state.audioSources[sourceId]);
+      }
+      return;
+    }
+    const previous = input.monitoringType;
+    if (
+      previous === obs.EMonitoringType.None ||
+      previous === obs.EMonitoringType.MonitoringAndOutput
+    ) {
+      const monitoringType = enabled
+        ? obs.EMonitoringType.MonitoringAndOutput
+        : obs.EMonitoringType.None;
+      if (monitoringType !== previous) audio.setSettings(sourceId, { monitoringType });
+    }
   }
 
   setFader(sourceId: string, patch: Partial<IFader>) {
@@ -464,6 +509,9 @@ export class AudioSource implements IAudioSourceApi {
         label: $t('Monitor Only (mute output)'),
       },
       { value: obs.EMonitoringType.MonitoringAndOutput, label: $t('Monitor and Output') },
+      ...(this.monitoringType === monitoringOnlyDisabled
+        ? [{ value: monitoringOnlyDisabled, label: $t('Monitor Off (mute output)') }]
+        : []),
     ];
   }
 

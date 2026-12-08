@@ -32,6 +32,13 @@ function getAudioSource(sourceId: string): AudioSource | undefined {
   return AudioService.instance.views.getSource(sourceId);
 }
 
+function isMonitoringEnabled(sourceId: string): boolean {
+  const mode = getAudioSource(sourceId)?.monitoringType;
+  return (
+    mode === obs.EMonitoringType.MonitoringOnly || mode === obs.EMonitoringType.MonitoringAndOutput
+  );
+}
+
 function getStreamingService(): StreamingService {
   return StreamingService.instance;
 }
@@ -246,21 +253,15 @@ const SOURCE_ACTIONS: HotkeyGroup = {
   MONITOR_ON: {
     name: 'MONITOR_ON',
     description: () => $t('Enable Audio Monitoring'),
-    down: sourceId => {
-      const source = getAudioSource(sourceId);
-      if (source?.monitoringType === obs.EMonitoringType.None) {
-        source.setSettings({ monitoringType: obs.EMonitoringType.MonitoringAndOutput });
-      }
-    },
-    isActive: sourceId => getAudioSource(sourceId)?.monitoringType !== obs.EMonitoringType.None,
+    down: sourceId => AudioService.setMonitoringEnabled(sourceId, true),
+    isActive: isMonitoringEnabled,
     shouldApply: isAudio,
   },
   MONITOR_OFF: {
     name: 'MONITOR_OFF',
     description: () => $t('Disable Audio Monitoring'),
-    down: sourceId =>
-      getAudioSource(sourceId)?.setSettings({ monitoringType: obs.EMonitoringType.None }),
-    isActive: sourceId => getAudioSource(sourceId)?.monitoringType === obs.EMonitoringType.None,
+    down: sourceId => AudioService.setMonitoringEnabled(sourceId, false),
+    isActive: sourceId => !isMonitoringEnabled(sourceId),
     shouldApply: isAudio,
   },
   PUSH_TO_MUTE: {

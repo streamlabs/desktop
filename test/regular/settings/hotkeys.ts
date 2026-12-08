@@ -122,35 +122,61 @@ test('Audio monitoring shortcuts update the mixer and persist per source', async
   bind(enable, 'F8');
   bind(disable, 'F9');
   const otherMode = await mode(otherId);
+  const disabledOnly = await getClient().execute(id => {
+    const audio: AudioService = (window as any).servicesManager.getResource('AudioService');
+    const input = audio.views.getSource(id).source.getObsInput();
+    if (!('setMonitoringEnabled' in input)) return 1;
+    const original = input.monitoringType;
+    try {
+      input.monitoringType = 3 as EMonitoringType;
+      return input.monitoringType;
+    } finally {
+      input.monitoringType = original;
+    }
+  }, otherId);
+  t.true(disabledOnly === only || disabledOnly === (3 as EMonitoringType));
   await api.request('AudioService', 'showAdvancedSettings', micId);
   await mixerShows(off);
   await press('F8');
   await mixerShows(both);
   t.deepEqual(await mode(micId), [both, both]);
   t.deepEqual(await mode(otherId), otherMode);
+  await press('F9');
+  await mixerShows(off);
+  await press('F8');
+  await mixerShows(both);
 
   await focusChild();
   await (await getClient().$('button=Test Audio')).click();
   await mixerShows(only);
   await (await getClient().$('button=Testing...')).click();
   await mixerShows(both);
-  await (await getClient().$('button=Test Audio')).click();
+  await focusWindow('worker');
+  await getClient().execute(id => {
+    const audio: AudioService = (window as any).servicesManager.getResource('AudioService');
+    audio.views.getSource(id).setSettings({ monitoringType: 1, muted: false, audioMixers: 1 });
+  }, micId);
   await mixerShows(only);
   await press('F8');
   t.deepEqual(await mode(micId), [only, only]);
   await press('F9');
-  await mixerShows(off);
-  await (await getClient().$('button=Test Audio')).waitForDisplayed();
+  await mixerShows(disabledOnly);
   await closeWindow('child');
-  t.deepEqual(await mode(micId), [off, off]);
+  t.deepEqual(await mode(micId), [disabledOnly, disabledOnly]);
 
   bind(disable, 'F8');
-  await press('F8');
-  t.deepEqual(await mode(micId), [both, both]);
   await restartApp(t);
-  t.deepEqual(await mode(micId), [both, both]);
+  t.deepEqual(await mode(micId), [disabledOnly, disabledOnly]);
   await press('F8');
-  t.deepEqual(await mode(micId), [off, off]);
+  t.deepEqual(await mode(micId), [only, only]);
+  await press('F8');
+  t.deepEqual(await mode(micId), [disabledOnly, disabledOnly]);
+  const route = await getClient().execute(id => {
+    const audio: AudioService = (window as any).servicesManager.getResource('AudioService');
+    const input = audio.views.getSource(id).source.getObsInput();
+    return [input.muted, input.audioMixers];
+  }, micId);
+  t.deepEqual(route, [false, 1]);
 });
 
 test('Binds a hotkey', async t => {
