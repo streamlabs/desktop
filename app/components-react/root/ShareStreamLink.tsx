@@ -10,7 +10,7 @@ import { useVuex } from 'components-react/hooks';
 import IconButton from 'components-react/shared/buttons/IconButton';
 
 /*
- * There's a weird issue on the Live Dock where components placed above
+ * There's a weird issue on the Multichat dock where components placed above
  * chat can't overlap (even if overlaid) on top of that section.
  * As a result, our choice of components in this area is quite limited,
  * for example, dropdowns are cut off.
@@ -68,6 +68,9 @@ export const ShareStreamLink = () => {
     );
   });
 
+  // Nothing to share, e.g. streaming to a custom destination in unprotected mode
+  if (platformUrls.length === 0) return null;
+
   const single = items.length < 2;
 
   return (
@@ -79,11 +82,7 @@ export const ShareStreamLink = () => {
           type="text"
           icon={<ShareAltOutlined />}
           label={$t('Copy stream link')}
-          onClick={() =>
-            copyToClipboard(
-              getPlatformService(StreamingService.views.enabledPlatforms[0]).streamPageUrl,
-            )
-          }
+          onClick={() => copyToClipboard(platformUrls[0].streamPageUrl)}
         />
       ) : (
         <>

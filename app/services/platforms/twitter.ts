@@ -5,7 +5,7 @@ import {
   IPlatformService,
   IPlatformState,
   TPlatformCapability,
-  TLiveDockFeature,
+  TMultichatFeature,
 } from './index';
 import { authorizedHeaders, jfetch } from '../../util/requests';
 import { throwStreamError } from '../streaming/stream-error';
@@ -137,7 +137,7 @@ export class TwitterPlatformService
     'stream-schedule',
     'streamlabels',
   ]);
-  readonly liveDockFeatures = new Set<TLiveDockFeature>([
+  readonly multichatFeatures = new Set<TMultichatFeature>([
     'refresh-chat-streaming',
     'chat-streaming',
   ]);
@@ -186,6 +186,10 @@ export class TwitterPlatformService
 
   async beforeGoLive(goLiveSettings: IGoLiveSettings, context: TDisplayType) {
     if (Utils.isTestMode()) {
+      // TODO: refactor to use the settings object instead of hardcoding values
+      // For testing purposes only: the Multistream server rejects a relay target with an empty ingest and stream key
+      this.SET_INGEST('rtmps://twitterIngestUrl:443/rtmp');
+      this.SET_STREAM_KEY('twitterStreamKey1');
       this.SET_BROADCAST_ID('twitterBroadcast1');
       this.setPlatformContext('twitter');
       return;
@@ -419,7 +423,7 @@ export class TwitterPlatformService
     return {};
   }
 
-  get liveDockEnabled(): boolean {
+  get multichatEnabled(): boolean {
     return true;
   }
 

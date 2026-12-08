@@ -1,4 +1,4 @@
-import React, { useRef, useMemo } from 'react';
+import React, { useRef } from 'react';
 import useBaseElement from './hooks';
 import { Tooltip } from 'antd';
 import { useVuex } from 'components-react/hooks';
@@ -17,20 +17,13 @@ export function Mixer() {
 
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const { renderElement } = useBaseElement(<Element />, mins, containerRef.current);
-
-  const needToRenderVolmeters: boolean = useMemo(() => {
-    // render volmeters without hardware acceleration only if we don't have the webgl context
-    const canvas = document.createElement('canvas');
-    return !canvas.getContext('webgl');
-  }, []);
+  const { renderElement } = useBaseElement(<Element />, mins, containerRef);
 
   const performanceMode = useRealmObject(CustomizationService.state).performanceMode;
-  const { audioSourceIds, hideStyleBlockers } = useVuex(() => ({
+  const { audioSourceIds } = useVuex(() => ({
     audioSourceIds: AudioService.views.sourcesForCurrentScene
       .filter(source => !source.mixerHidden && source.isControlledViaObs)
       .map(source => source.sourceId),
-    hideStyleBlockers: WindowsService.state.main.hideStyleBlockers,
   }));
 
   function showAdvancedSettings() {
@@ -52,11 +45,11 @@ export function Mixer() {
         <div className="studio-controls-top">
           <Tooltip
             title={$t('Monitor audio levels. If the bars are moving you are outputting audio.')}
-            placement="bottom"
+            placement="bottomLeft"
           >
             <h2 className="studio-controls__label">{$t('Mixer')}</h2>
           </Tooltip>
-          <Tooltip title={$t('Open advanced audio settings')} placement="left">
+          <Tooltip title={$t('Open advanced audio settings')} placement="bottomRight">
             <i
               className="icon-settings icon-button"
               role="show-advanced-audio"
@@ -74,7 +67,8 @@ export function Mixer() {
               <MixerItem
                 key={sourceId}
                 audioSourceId={sourceId}
-                volmetersEnabled={needToRenderVolmeters}
+                // the meters are drawn by GLVolmeters on one shared canvas
+                volmetersEnabled={false}
               />
             ))}
           </div>

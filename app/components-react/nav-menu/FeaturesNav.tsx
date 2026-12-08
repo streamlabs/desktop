@@ -36,10 +36,7 @@ export function useFeaturesNav() {
     PlatformAppsService,
     UsageStatisticsService,
     UserService,
-    VisionService,
   } = Services;
-
-  const { isEnabled: isVisionEnabled } = useRealmObject(VisionService.enabledState);
 
   const {
     setCurrentMenuItem,
@@ -57,9 +54,9 @@ export function useFeaturesNav() {
 
   const menuStyles = useMemo(
     (): Partial<Record<ENavMenuKey, ClassValue>> => ({
-      [ENavMenuKey.Vision]: isVisionEnabled && styles.ultra,
+      [ENavMenuKey.Ultra]: styles.ultra,
     }),
-    [isVisionEnabled],
+    [],
   );
 
   const navigate = useCallback(
@@ -163,9 +160,10 @@ export function useFeaturesNav() {
   // Signature of everything that can change this fragment's rendered width,
   // for useNavCollapse to know when to re-measure. Order, badge text and pinned
   // apps all affect width, so all are included.
-  const contentKey = `${menuItems
-    .map(item => `${item.key}:${item.badge ?? ''}`)
-    .join(',')}|${pinnedApps.map(app => app.id).join(',')}`;
+  const contentKey = [
+    menuItems.map(item => `${item.key}:${item.badge ?? ''}:${item.icon ?? ''}`).join(','),
+    pinnedApps.map(app => app.id).join(','),
+  ].join('|');
 
   return { items, contentKey };
 }
