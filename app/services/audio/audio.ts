@@ -48,8 +48,8 @@ class AudioViews extends ViewHandler<IAudioSourcesState> {
   getSourcesForScene(sceneId: string): AudioSource[] {
     const scene = this.getServiceViews(ScenesService).getScene(sceneId);
     const sceneSources = scene
-      .getNestedSources({ excludeScenes: true })
-      .filter(sceneItem => sceneItem.audio);
+      ? scene.getNestedSources({ excludeScenes: true }).filter(sceneItem => sceneItem.audio)
+      : [];
 
     const globalSources = this.getServiceViews(SourcesService)
       .getSources()
