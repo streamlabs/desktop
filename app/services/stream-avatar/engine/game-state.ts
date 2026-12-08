@@ -43,6 +43,7 @@ export interface GameState {
   frame?: string;
 
   health: number;
+  maxHealth?: number;
   shield: number;
 
   eliminations: number;
@@ -52,6 +53,8 @@ export interface GameState {
   opponentScore: number;
 
   playersRemaining: number;
+
+  wantedLevel?: number;
 
   pendingEvents: ReadonlySet<string>;
 
@@ -63,11 +66,15 @@ export const defaultGameState: GameState = {
   state: 'stopped',
   frame: undefined,
   health: 100,
+  // Explicitly undefined (like `frame`) so a round/game end clears it: the engine resets by
+  // `Object.assign(next, defaultGameState)`, which skips keys that are absent.
+  maxHealth: undefined,
   shield: 100,
   eliminations: 0,
   totalEliminations: 0,
   teamScore: 0,
   opponentScore: 0,
   playersRemaining: 0,
+  wantedLevel: undefined,
   pendingEvents: new Set(),
 };
