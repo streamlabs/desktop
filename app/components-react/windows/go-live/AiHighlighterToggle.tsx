@@ -156,8 +156,10 @@ export default function AiHighlighterToggle({ isUpdateMode }: { isUpdateMode?: b
             label=""
             onChange={toggleHighlighter}
             layout="horizontal"
+            className={styles.toggleSwitch}
             checkmark
             nolabel
+            nomargin
           />
         </div>
       ) : (
