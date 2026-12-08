@@ -197,7 +197,7 @@
   "Multichat Platform Support": "Dukungan Platform Multichat",
   "You have selected %{colorFormat} as Color Format. Formats other than NV12 and P010 are commonly used for recording, and might incur high CPU usage or the streaming platform might not support it. Go to Settings -> Advanced -> Video to review.": "Anda telah memilih %{colorFormat} sebagai Format Warna. Format selain NV12 dan P010 biasanya digunakan untuk merekam, dan mungkin menimbulkan penggunaan CPU yang tinggi, atau platform streaming mungkin tidak mendukungnya. Buka Pengaturan -> Tingkat Lanjut -> Video untuk ditinjau.",
   "Selective Recording Enabled": "Perekaman Selektif Diaktifkan",
-  "Selective Recording only works with horizontal sources and disables editing the vertical output scene. Please disable Selective Recording to go live with Dual Output.": "Perekaman Selektif hanya berfungsi pada sumber horizontal dan fitur ini menonaktifkan pengeditan adegan keluaran vertikal. Nonaktifkan Perekaman Selektif untuk menayangkan dengan Dual Output.",
+  "Selective Recording only works with horizontal sources. Vertical sources will not show in your recording.": "Selective Recording only works with horizontal sources. Vertical sources will not show in your recording.",
   "Studio Mode Enabled": "Mode Studio Diaktifkan",
   "Cannot toggle Dual Output while in Studio Mode. Please disable Studio Mode to go live with Dual Output.": "Tidak dapat mengalihkan Dual Output sewaktu dalam Mode Studio. Harap nonaktifkan Mode Studio untuk menayangkan dengan Dual Output.",
   "Dual Output Enabled": "Dual Output Enabled",
