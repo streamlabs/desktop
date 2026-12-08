@@ -197,7 +197,7 @@
   "Multichat Platform Support": "多人聊天室平台支援",
   "You have selected %{colorFormat} as Color Format. Formats other than NV12 and P010 are commonly used for recording, and might incur high CPU usage or the streaming platform might not support it. Go to Settings -> Advanced -> Video to review.": "您已選取 %{colorFormat} 作為顏色格式。NV12 和 P010 以外的格式通常用於錄製，可能會導致 CPU 使用量較高，或串流平台可能不支援。前往設定 -> 進階 -> 影片進行檢視。",
   "Selective Recording Enabled": "選擇性錄製已啟用",
-  "Selective Recording only works with horizontal sources and disables editing the vertical output scene. Please disable Selective Recording to go live with Dual Output.": "選擇性錄製僅適用於水平來源且會停用編輯垂直輸出場景。請停用選擇性錄製，以啟用 Dual Output。",
+  "Selective Recording only works with horizontal sources. Vertical sources will not show in your recording.": "Selective Recording only works with horizontal sources. Vertical sources will not show in your recording.",
   "Studio Mode Enabled": "工作室模式已啟用",
   "Cannot toggle Dual Output while in Studio Mode. Please disable Studio Mode to go live with Dual Output.": "在工作室模式中無法切換 Dual Output。請停用工作室模式，以啟用 Dual Output。",
   "Dual Output Enabled": "Dual Output Enabled",
