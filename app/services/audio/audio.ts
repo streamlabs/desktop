@@ -13,8 +13,7 @@ import { $t } from 'services/i18n';
 import { ipcMain, ipcRenderer } from 'electron';
 import { ViewHandler } from 'services/core';
 
-// The pinned OSN declarations before the monitoring fix only name modes 0–2.
-export const monitoringOnlyDisabled = 3 as obs.EMonitoringType;
+export const monitoringOnlyDisabled = obs.EMonitoringType.MonitoringOnlyDisabled;
 
 export function restoreMonitoringType(type: obs.EMonitoringType, monitoringEnabled?: boolean) {
   return type === obs.EMonitoringType.MonitoringOnly && monitoringEnabled === false
@@ -22,10 +21,8 @@ export function restoreMonitoringType(type: obs.EMonitoringType, monitoringEnabl
     : type;
 }
 
-function hasMonitoringToggle(
-  input: obs.IInput,
-): input is obs.IInput & { setMonitoringEnabled(enabled: boolean): obs.EMonitoringType } {
-  return typeof (input as { setMonitoringEnabled?: unknown }).setMonitoringEnabled === 'function';
+function hasMonitoringToggle(input: obs.IInput) {
+  return typeof input.setMonitoringEnabled === 'function';
 }
 
 export enum E_AUDIO_CHANNELS {

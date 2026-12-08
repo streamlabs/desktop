@@ -119,22 +119,10 @@ test('Audio monitoring shortcuts update the mixer and persist per source', async
   const off = EMonitoringType.None;
   const only = EMonitoringType.MonitoringOnly;
   const both = EMonitoringType.MonitoringAndOutput;
+  const disabledOnly = EMonitoringType.MonitoringOnlyDisabled;
   bind(enable, 'F8');
   bind(disable, 'F9');
   const otherMode = await mode(otherId);
-  const disabledOnly = await getClient().execute(id => {
-    const audio: AudioService = (window as any).servicesManager.getResource('AudioService');
-    const input = audio.views.getSource(id).source.getObsInput();
-    if (!('setMonitoringEnabled' in input)) return 1;
-    const original = input.monitoringType;
-    try {
-      input.monitoringType = 3 as EMonitoringType;
-      return input.monitoringType;
-    } finally {
-      input.monitoringType = original;
-    }
-  }, otherId);
-  t.true(disabledOnly === only || disabledOnly === (3 as EMonitoringType));
   await api.request('AudioService', 'showAdvancedSettings', micId);
   await mixerShows(off);
   await press('F8');
