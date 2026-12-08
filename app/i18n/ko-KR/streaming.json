@@ -197,7 +197,7 @@
   "Multichat Platform Support": "멀티챗 플랫폼 지원",
   "You have selected %{colorFormat} as Color Format. Formats other than NV12 and P010 are commonly used for recording, and might incur high CPU usage or the streaming platform might not support it. Go to Settings -> Advanced -> Video to review.": "%{colorFormat} 포맷을 색상 포맷으로 선택했습니다. NV12 및 P010 이외의 포맷은 일반적으로 녹화에 사용되며 CPU 사용량이 높습니다. 또한 스트리밍 플랫폼에서 지원하지 않을 수 있습니다. 설정 -> 고급 -> 동영상으로 이동하여 검토하세요.",
   "Selective Recording Enabled": "선택 녹화 활성화",
-  "Selective Recording only works with horizontal sources and disables editing the vertical output scene. Please disable Selective Recording to go live with Dual Output.": "선택 녹화 기능은 가로 소스에만 작동하며 세로 출력 장면 편집 기능을 비활성화합니다. Dual Output으로 라이브를 하려면 선택 녹화를 비활성화하세요.",
+  "Selective Recording only works with horizontal sources. Vertical sources will not show in your recording.": "Selective Recording only works with horizontal sources. Vertical sources will not show in your recording.",
   "Studio Mode Enabled": "스튜디오 모드 활성화",
   "Cannot toggle Dual Output while in Studio Mode. Please disable Studio Mode to go live with Dual Output.": "스튜디오 모드에서는 Dual Output을 전환할 수 없습니다. Dual Output으로 라이브를 하려면 스튜디오 모드를 비활성화하세요.",
   "Dual Output Enabled": "Dual Output Enabled",
