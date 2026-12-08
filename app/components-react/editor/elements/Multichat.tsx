@@ -252,7 +252,7 @@ function MultichatElement(p: ILayoutElementProps) {
     return <MemoizedMultichat inDock={p.inDock} />;
   }, [isLoggedIn, supported, p.inDock]);
 
-  const { renderElement } = useBaseElement(contents, mins, containerRef.current);
+  const { renderElement } = useBaseElement(contents, mins, containerRef);
 
   return (
     <div ref={containerRef} style={{ height: '100%' }}>
