@@ -72,6 +72,8 @@ export default function GameSelector(p: TProps) {
   const hasSearched = useRef(false);
 
   function fetchGames(query: string): Promise<IGame[]> {
+    // For X, await the action to prevent race conditions with the search results
+    if (isTwitter) return Services.TwitterPlatformService.actions.return.searchGames(query);
     return platformService.searchGames(query);
   }
 
