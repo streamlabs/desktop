@@ -35,7 +35,7 @@ export default function LayoutEditor(p: { params?: { stageStackedDock?: boolean 
       <TopBar />
       <div className={styles.editorContainer}>
         <SideBar />
-        {leftDock && <DockPreview zones={zones} onLeft />}
+        {leftDock && <DockPreview zones={zones} />}
         <div
           className={cx(
             styles.templateContainer,
@@ -73,11 +73,11 @@ function DisplayedLayout(p: { zones: IZoneState }) {
   );
 }
 
-function DockPreview(p: { zones: IZoneState; onLeft?: boolean }) {
+function DockPreview(p: { zones: IZoneState }) {
   const { dockLayout } = useLayoutEditor();
 
   return (
-    <div className={cx(styles.dockPreview, p.onLeft && styles.left)} data-name="dock-preview">
+    <div className={styles.dockPreview} data-name="dock-preview">
       <div className={styles.dockLabel}>{$t('Dock')}</div>
       {DOCK_SLOTS[dockLayout].map(slot => (
         <PlacementZone key={slot} slot={slot} className={styles.dockZone} zones={p.zones} />
