@@ -2088,16 +2088,18 @@ export class StreamingService
       this.resolveStartStreaming = resolve;
       this.rejectStartStreaming = reject;
     });
-    const rawAudioTrack = isCustomIngestDualOutput ? this.getStreamingAudioTrack() : undefined;
+    const customIngestAudioTrack = isCustomIngestDualOutput
+      ? this.getStreamingAudioTrack()
+      : undefined;
     this.powerSaveId = remote.powerSaveBlocker.start('prevent-display-sleep');
 
-    if (isCustomIngestDualOutput) {
+    if (customIngestAudioTrack !== undefined) {
       const powerSaveId = this.powerSaveId;
       const rejectStart = this.rejectStartStreaming;
       void this.validateOrCreateOutputInstance({
         display: 'vertical',
         type: 'streaming',
-        audioTrack: rawAudioTrack,
+        audioTrack: customIngestAudioTrack,
         start: true,
       }).catch((error: unknown) => rejectStart({ display: 'vertical', error }));
 
