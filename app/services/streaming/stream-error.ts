@@ -341,7 +341,17 @@ export const errorTypes = {
   },
   X_PREMIUM_ACCOUNT_REQUIRED: {
     get message() {
-      return $t('You need X premium account to go live on X.');
+      return $t(
+        "Your X account isn't eligible to go live. X requires X Premium or more than 1,000 followers, and the account can't be protected.",
+      );
+    },
+  },
+  X_SCOPE_OUTDATED: {
+    get message() {
+      return $t('Failed to update X account. Please unlink and reconnect your X account.');
+    },
+    get action() {
+      return $t('unlink and re-merge X account, then restart Desktop');
     },
   },
   KICK_SCOPE_OUTDATED: {
