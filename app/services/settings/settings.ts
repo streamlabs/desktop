@@ -100,6 +100,7 @@ export interface ISettingsValues extends Record<TCategoryName, Dictionary<TObsVa
     PreserveDelay?: boolean;
     Rescale?: boolean;
     RescaleFilter?: EScaleType;
+    RescaleRes?: string;
     RecRB?: boolean;
     RecRBTime?: number;
     RecFormat: string;
