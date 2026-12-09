@@ -9,6 +9,25 @@ import { getPlatformService } from 'services/platforms';
 import { promptAction } from 'components-react/modals';
 
 /**
+ * How far the output's aspect ratio may differ from the base canvas, as a fraction of the base
+ * ratio, before it counts as mismatched. Output presets are rounded to whole pixels, so some
+ * ordinary 16:9 ones are slightly off (1096x616 by 0.08%, 698x392 by 0.16%).
+ */
+const ASPECT_RATIO_TOLERANCE = 0.01;
+
+/** A missing output dimension counts as no mismatch, since there is nothing to compare */
+export function isAspectRatioMismatched(
+  baseWidth: number,
+  baseHeight: number,
+  outputWidth?: number,
+  outputHeight?: number,
+): boolean {
+  if (!outputWidth || !outputHeight) return false;
+  const baseRatio = baseWidth / baseHeight;
+  return Math.abs(baseRatio - outputWidth / outputHeight) / baseRatio > ASPECT_RATIO_TOLERANCE;
+}
+
+/**
  * A single check run before going live. Unlike `validate()` in the Go Live module, which can
  * only block with an error message, a preflight check can prompt the user and let them choose
  * whether to continue.
@@ -62,6 +81,7 @@ export function preflightPrompt(options: IPreflightPromptOptions): Promise<boole
       isHandled = true;
       try {
         await options.fn?.();
+        await modalClosed;
         resolve(true);
       } catch (e: unknown) {
         console.error(`Preflight action failed for "${options.title}"`, e);
@@ -73,7 +93,7 @@ export function preflightPrompt(options: IPreflightPromptOptions): Promise<boole
     // handler. promptAction resolves after the close animation, after any button handler has
     // already run. So the fallback does nothing once a button was clicked, which matters while
     // the primary action is still running and may outlast the animation.
-    promptAction({
+    const modalClosed = promptAction({
       ...options,
       fn: () => void confirm(),
       cancelFn: () => {

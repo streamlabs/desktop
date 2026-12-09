@@ -27,6 +27,7 @@ import { VideoSettingsService } from 'services/settings-v2/video';
 import { StreamSettingsService } from 'services/settings/streaming';
 import {
   runPreflightChecklist,
+  isAspectRatioMismatched,
   incompatibleCodecPrompt,
   platformCodecPrompt,
   mismatchAspectRatioPrompt,
@@ -156,24 +157,18 @@ function ModalFooter() {
     },
 
     get isHorizontalAspectRatioMismatched() {
-      return (
-        this.videoSettingsService.baseResolutions.horizontal.baseWidth *
-          this.videoSettingsService.outputResolutions.horizontal.outputHeight !==
-        this.videoSettingsService.outputResolutions.horizontal.outputWidth *
-          this.videoSettingsService.baseResolutions.horizontal.baseHeight
-      );
+      const { baseWidth, baseHeight } = this.videoSettingsService.baseResolutions.horizontal;
+      const { outputWidth, outputHeight } = this.videoSettingsService.outputResolutions.horizontal;
+      return isAspectRatioMismatched(baseWidth, baseHeight, outputWidth, outputHeight);
     },
 
     get isVerticalAspectRatioMismatched() {
       // Only check vertical aspect ratio mismatch in dual output mode
       if (!module.isDualOutputMode) return false;
 
-      return (
-        this.videoSettingsService.baseResolutions.vertical.baseWidth *
-          this.videoSettingsService.outputResolutions.vertical.outputHeight !==
-        this.videoSettingsService.outputResolutions.vertical.outputWidth *
-          this.videoSettingsService.baseResolutions.vertical.baseHeight
-      );
+      const { baseWidth, baseHeight } = this.videoSettingsService.baseResolutions.vertical;
+      const { outputWidth, outputHeight } = this.videoSettingsService.outputResolutions.vertical;
+      return isAspectRatioMismatched(baseWidth, baseHeight, outputWidth, outputHeight);
     },
 
     useDefaultCodec() {
@@ -273,7 +268,7 @@ function ModalFooter() {
           },
           {
             name: 'aspectRatio',
-            shouldPrompt: isHorizontalAspectRatioMismatched || isVerticalAspectRatioMismatched,
+            shouldPrompt: isHorizontalAspectRatioMismatched,
             prompt: promptMismatchAspectRatio,
           },
         ])
