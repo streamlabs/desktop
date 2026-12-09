@@ -9,7 +9,10 @@
   "Settings": "Ayarlar",
   "That name is already taken": "Bu isim zaten alınmış",
   "Search": "Ara",
+  "Search %{category}": "Search %{category}",
+  "All categories": "All categories",
   "Searching...": "Aranıyor...",
+  "No matches": "No matches",
   "Language": "Dil",
   "Duplicate": "Çoğalt",
   "Rename": "Yeniden Adlandır",
@@ -155,5 +158,9 @@
   "Reactive Data Editor": "Reaktif Veri Düzenleyici",
   "Destinations": "Destinations",
   "Not enabled": "Etkin değil",
-  "Multichat": "Multichat"
+  "Multichat": "Multichat",
+  "Chat is not supported for your platform.": "Chat is not supported for your platform.",
+  "Log in to use chat.": "Log in to use chat.",
+  "Streamlabs Desktop requires a newer version of the Microsoft Visual C++ Redistributables than the one currently installed on your system. Version: ": "Streamlabs Desktop requires a newer version of the Microsoft Visual C++ Redistributables than the one currently installed on your system. Version: ",
+  "You will now be directed to the download page.": "You will now be directed to the download page."
 }

@@ -9,7 +9,10 @@
   "Settings": "설정",
   "That name is already taken": "이미 사용 중인 이름입니다",
   "Search": "검색",
+  "Search %{category}": "Search %{category}",
+  "All categories": "All categories",
   "Searching...": "검색 중...",
+  "No matches": "No matches",
   "Language": "언어",
   "Duplicate": "중복",
   "Rename": "이름 변경",
@@ -155,5 +158,9 @@
   "Reactive Data Editor": "반응형 데이터 편집기",
   "Destinations": "Destinations",
   "Not enabled": "활성화되지 않음",
-  "Multichat": "Multichat"
+  "Multichat": "Multichat",
+  "Chat is not supported for your platform.": "Chat is not supported for your platform.",
+  "Log in to use chat.": "Log in to use chat.",
+  "Streamlabs Desktop requires a newer version of the Microsoft Visual C++ Redistributables than the one currently installed on your system. Version: ": "Streamlabs Desktop requires a newer version of the Microsoft Visual C++ Redistributables than the one currently installed on your system. Version: ",
+  "You will now be directed to the download page.": "You will now be directed to the download page."
 }

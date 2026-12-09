@@ -9,7 +9,10 @@
   "Settings": "Settings",
   "That name is already taken": "That name is already taken",
   "Search": "Search",
+  "Search %{category}": "Search %{category}",
+  "All categories": "All categories",
   "Searching...": "Searching...",
+  "No matches": "No matches",
   "Language": "Language",
   "Duplicate": "Duplicate",
   "Rename": "Rename",
@@ -155,5 +158,9 @@
   "Reactive Data Editor": "Reactive Data Editor",
   "Destinations": "Destinations",
   "Not enabled": "Not enabled",
-  "Multichat": "Multichat"
+  "Multichat": "Multichat",
+  "Chat is not supported for your platform.": "Chat is not supported for your platform.",
+  "Log in to use chat.": "Log in to use chat.",
+  "Streamlabs Desktop requires a newer version of the Microsoft Visual C++ Redistributables than the one currently installed on your system. Version: ": "Streamlabs Desktop requires a newer version of the Microsoft Visual C++ Redistributables than the one currently installed on your system. Version: ",
+  "You will now be directed to the download page.": "You will now be directed to the download page."
 }

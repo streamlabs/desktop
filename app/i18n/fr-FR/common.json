@@ -9,7 +9,10 @@
   "Settings": "Paramètres",
   "That name is already taken": "Ce nom est déjà pris",
   "Search": "Rechercher",
+  "Search %{category}": "Search %{category}",
+  "All categories": "All categories",
   "Searching...": "Recherche en cours...",
+  "No matches": "No matches",
   "Language": "Langue",
   "Duplicate": "Dupliquer",
   "Rename": "Renommer",
@@ -52,7 +55,7 @@
   "Dismiss": "Ignorer",
   "Cloudbot": "Cloudbot",
   "Merch": "Produits personnalisés",
-  "App Store": "Boutique d'applications",
+  "App Store": "App Store",
   "New": "Nouveau",
   "Help": "Aide",
   "Get Help": "Obtenir de l'aide",
@@ -155,5 +158,9 @@
   "Reactive Data Editor": "Éditeur de données réactives",
   "Destinations": "Destinations",
   "Not enabled": "Non activé",
-  "Multichat": "Multichat"
+  "Multichat": "Multichat",
+  "Chat is not supported for your platform.": "Chat is not supported for your platform.",
+  "Log in to use chat.": "Log in to use chat.",
+  "Streamlabs Desktop requires a newer version of the Microsoft Visual C++ Redistributables than the one currently installed on your system. Version: ": "Streamlabs Desktop requires a newer version of the Microsoft Visual C++ Redistributables than the one currently installed on your system. Version: ",
+  "You will now be directed to the download page.": "You will now be directed to the download page."
 }

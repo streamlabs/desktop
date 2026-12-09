@@ -9,7 +9,10 @@
   "Settings": "設定",
   "That name is already taken": "その名前は既に使用されています",
   "Search": "検索",
+  "Search %{category}": "Search %{category}",
+  "All categories": "All categories",
   "Searching...": "検索中...",
+  "No matches": "No matches",
   "Language": "言語",
   "Duplicate": "複製",
   "Rename": "名前を変更",
@@ -155,5 +158,9 @@
   "Reactive Data Editor": "リアクティブデータエディター",
   "Destinations": "Destinations",
   "Not enabled": "有効になっていません",
-  "Multichat": "Multichat"
+  "Multichat": "Multichat",
+  "Chat is not supported for your platform.": "Chat is not supported for your platform.",
+  "Log in to use chat.": "Log in to use chat.",
+  "Streamlabs Desktop requires a newer version of the Microsoft Visual C++ Redistributables than the one currently installed on your system. Version: ": "Streamlabs Desktop requires a newer version of the Microsoft Visual C++ Redistributables than the one currently installed on your system. Version: ",
+  "You will now be directed to the download page.": "You will now be directed to the download page."
 }
