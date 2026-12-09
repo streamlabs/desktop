@@ -40,11 +40,13 @@
 
 .editor-container {
   height: calc(100% - 64px);
+  margin-right: 32px;
   display: flex;
+  gap: 32px;
 }
 
 .side-bar {
-  width: 200px;
+  width: 192px;
   height: 100%;
   position: relative;
   display: flex;
@@ -68,6 +70,7 @@
 
   height: 40px;
   margin: 8px;
+  margin-right: 16px;
   background-color: var(--border);
   display: flex;
   justify-content: space-between;
@@ -129,12 +132,10 @@
 
 .template-container {
   position: relative;
-  margin: 32px;
-  flex-grow: 1;
-  box-sizing: content-box;
+  margin: 32px 0;
+  flex: 1;
   display: grid;
-  grid-column-gap: 8px;
-  grid-row-gap: 8px;
+  gap: 8px;
 }
 
 .placement-zone {
@@ -180,7 +181,7 @@
 .dock-preview {
   flex: none;
   width: 200px;
-  margin: 32px;
+  margin: 32px 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -275,45 +276,45 @@
   }
 }
 
-// layout templates
+// Layout Templates
+// Note: Make sure to use fr units and spans, so that the grid layout properly
+// accounts for gap/border sizes and the layout is not distorted!
 
 .template-container.default {
-  grid-template-columns: 33% 34% 33%;
-  grid-template-rows: 60% 40%;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: 6fr 4fr;
 }
 
 .template-container.two-then-three {
-  grid-template-columns: 33% 34% 33%;
-  grid-template-rows: 40% 20% 40%;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: 4fr 2fr 4fr;
 }
 
 .template-container.two-pane {
-  grid-template-columns: 25% 25% 25% 25%;
-  grid-template-rows: 50% 50%;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(2, 1fr);
 }
 
 .template-container.four-by-four {
-  grid-template-columns: 50% 50%;
-  grid-template-rows: 40% 30% 30%;
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: 4fr 3fr 3fr;
 }
 
 .template-container.one-pane,
 .template-container.one-pane-r {
-  grid-template-columns: 25% 25% 25% 25%;
-  grid-template-rows: 60% 40%;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: 6fr 4fr;
 }
 
 .template-container.triplets {
-  grid-template-columns: 33% 34% 33%;
-  grid-template-rows: 50% 50%;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, 1fr);
 }
 
 .template-container.pyramid {
-  grid-template-columns: 50% 50%;
-  grid-template-rows: 60% 40%;
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: 6fr 4fr;
 }
-
-// component positions
 
 .default-1,
 .two-then-three-1,
