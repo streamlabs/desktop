@@ -8,6 +8,7 @@ import {
   waitForDisplayed,
 } from '../../helpers/modules/core';
 import { assertFormContains, fillForm } from '../../helpers/modules/forms';
+import { setUpSyntheticTwitchAccount } from '../../helpers/modules/user';
 import { test, useWebdriver } from '../../helpers/webdriver';
 
 // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -29,37 +30,18 @@ test('Ultra Dual Output reopens and confirms Go Live with only custom destinatio
       t.true(await focusWindow(windowName));
       await client.execute(() => {
         const manager = (window as any).servicesManager;
-        const user = manager.getResource('UserService');
         const dualOutput = manager.getResource('DualOutputService');
         const twitch = manager.getResource('TwitchService');
-        const userState = Object.getOwnPropertyDescriptor(user, 'state');
         const dualOutputState = Object.getOwnPropertyDescriptor(dualOutput, 'state');
         const fetchGame = twitch.fetchGame;
 
-        Object.defineProperty(user, 'state', {
-          configurable: true,
-          value: {
-            ...user.state,
-            isPrime: true,
-            loginValidated: true,
-            auth: {
-              primaryPlatform: 'twitch',
-              widgetToken: 'synthetic',
-              platforms: {
-                twitch: { type: 'twitch', id: 'synthetic', username: 'synthetic' },
-              },
-            },
-          },
-        });
         Object.defineProperty(dualOutput, 'state', {
           configurable: true,
           value: { ...dualOutput.state, dualOutputMode: true },
         });
         twitch.fetchGame = () => Promise.resolve(undefined);
 
-        (window as any).restoreCustomOnlyAccount = () => {
-          if (userState) Object.defineProperty(user, 'state', userState);
-          else delete user.state;
+        (window as any).restoreCustomOnlyServices = () => {
           if (dualOutputState) Object.defineProperty(dualOutput, 'state', dualOutputState);
           else delete dualOutput.state;
           twitch.fetchGame = fetchGame;
@@ -134,6 +116,7 @@ test('Ultra Dual Output reopens and confirms Go Live with only custom destinatio
       });
     });
 
+    await setUpSyntheticTwitchAccount(t, 'ultra', 'worker', 'child');
     const customOnlyFields = {
       twitch: false,
       HorizontalRTMP: true,
@@ -246,8 +229,8 @@ test('Ultra Dual Output reopens and confirms Go Live with only custom destinatio
     for (const windowName of ['worker', 'child']) {
       await focusWindow(windowName);
       await client.execute(() => {
-        (window as any).restoreCustomOnlyAccount?.();
-        delete (window as any).restoreCustomOnlyAccount;
+        (window as any).restoreCustomOnlyServices?.();
+        delete (window as any).restoreCustomOnlyServices;
       });
     }
     await focusMain();

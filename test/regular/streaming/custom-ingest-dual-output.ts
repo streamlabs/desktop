@@ -1,4 +1,9 @@
-import { skipCheckingErrorsInLog, test, useWebdriver } from '../../helpers/webdriver';
+import {
+  skipCheckingErrorsInLog,
+  test,
+  TExecutionContext,
+  useWebdriver,
+} from '../../helpers/webdriver';
 import {
   click,
   clickButton,
@@ -13,6 +18,7 @@ import { toggleDualOutputMode } from '../../helpers/modules/dual-output';
 import { assertFormContains, fillForm } from '../../helpers/modules/forms';
 import { showSettingsWindow } from '../../helpers/modules/settings/settings';
 import { clickGoLive } from '../../helpers/modules/streaming';
+import { setUpSyntheticTwitchAccount } from '../../helpers/modules/user';
 
 // eslint-disable-next-line react-hooks/rules-of-hooks
 useWebdriver();
@@ -23,7 +29,7 @@ interface IStartedIngest {
   key: string;
 }
 
-async function setUpAccount(isPrime: boolean) {
+async function setUpCustomIngest(t: TExecutionContext, tier: 'free' | 'ultra') {
   const client = getClient();
   await focusWindow('worker');
   await client.execute(() => {
@@ -40,31 +46,10 @@ async function setUpAccount(isPrime: boolean) {
       restream.fetchIngestServers = fetchIngestServers;
       restream.checkIsLive = checkIsLive;
       twitch.prepopulateInfo = prepopulateInfo;
+      delete (window as any).restoreCustomIngestAccountServices;
     };
   });
-  for (const windowName of ['worker', 'main', 'child']) {
-    await focusWindow(windowName);
-    await client.execute(isPrime => {
-      const user = (window as any).servicesManager.getResource('UserService');
-      const originalState = user.state;
-      user.state = {
-        ...originalState,
-        isPrime,
-        tier: isPrime ? 'ultra' : 'free',
-        loginValidated: true,
-        auth: {
-          primaryPlatform: 'twitch',
-          widgetToken: 'synthetic',
-          platforms: { twitch: { type: 'twitch', id: 'synthetic', username: 'synthetic' } },
-        },
-      };
-      (window as any).restoreCustomIngestUser = () => {
-        user.state = originalState;
-        delete (window as any).restoreCustomIngestUser;
-      };
-    }, isPrime);
-  }
-  await focusWindow('worker');
+  await setUpSyntheticTwitchAccount(t, tier, 'worker', 'main', 'child');
   await client.execute(() => {
     const manager = (window as any).servicesManager;
     const settings = manager.getResource('StreamSettingsService');
@@ -76,13 +61,9 @@ async function setUpAccount(isPrime: boolean) {
   await focusMain();
 }
 
-async function restoreAccount() {
+async function restoreCustomIngestServices() {
   await focusWindow('worker');
   await getClient().execute(() => (window as any).restoreCustomIngestAccountServices?.());
-  for (const windowName of ['child', 'main', 'worker']) {
-    await focusWindow(windowName);
-    await getClient().execute(() => (window as any).restoreCustomIngestUser?.());
-  }
   await focusMain();
 }
 
@@ -105,7 +86,7 @@ test('Custom Ingest starts both outputs on Ultra and blocks Go Live after a down
   };
 
   try {
-    await setUpAccount(true);
+    await setUpCustomIngest(t, 'ultra');
     await focusWindow('worker');
     await client.execute(() => {
       const manager = (window as any).servicesManager;
@@ -366,13 +347,13 @@ test('Custom Ingest starts both outputs on Ultra and blocks Go Live after a down
   } finally {
     await focusWindow('worker');
     await client.execute(() => (window as any).restoreCustomIngestOutputServices?.());
-    await restoreAccount();
+    await restoreCustomIngestServices();
   }
 });
 
 test('Non-Ultra Custom Ingest disables Dual Output and prevents re-enabling it', async t => {
   try {
-    await setUpAccount(false);
+    await setUpCustomIngest(t, 'free');
     await toggleDualOutputMode();
     await openCustomIngestSettings();
     t.false(await isDisplayed('[data-name="customIngestVerticalServer"]'));
@@ -396,6 +377,6 @@ test('Non-Ultra Custom Ingest disables Dual Output and prevents re-enabling it',
     await focusMain();
     t.false(await isDisplayed('#vertical-display'));
   } finally {
-    await restoreAccount();
+    await restoreCustomIngestServices();
   }
 });
