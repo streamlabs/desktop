@@ -4,11 +4,8 @@ import { WindowsService } from 'services/windows';
 import {
   SettingsService,
   EIncompatibleRestreamCodec,
-  incompatibleRestreamCodecs,
   IPlatformCodecIncompatibility,
-  videoCodecLabel,
 } from 'services/settings';
-import { getPlatformService } from 'services/platforms';
 import { RestreamService } from 'services/restream';
 import { ModalLayout } from '../../shared/ModalLayout';
 import { Button } from 'antd';
@@ -28,6 +25,12 @@ import { useVuex } from 'components-react/hooks';
 import GoLiveAutoOptimizer from './GoLiveAutoOptimizer';
 import { VideoSettingsService } from 'services/settings-v2/video';
 import { StreamSettingsService } from 'services/settings/streaming';
+import {
+  runPreflightChecklist,
+  incompatibleCodecPrompt,
+  platformCodecPrompt,
+  mismatchAspectRatioPrompt,
+} from './modals/preflight';
 
 export default function GoLiveWindow() {
   const { lifecycle, form } = useGoLiveSettingsRoot().extend(module => ({
@@ -82,12 +85,11 @@ function ModalFooter() {
     goBackToSettings,
     isLoading,
     isDualOutputMode,
-    isPrime,
     isStreamShiftMode,
     hasIncompatibleCodec,
     codec,
     forceStreamShiftGoLive,
-    goLiveWithDefaultCodec,
+    useDefaultCodec,
     showSettings,
     showVideoSettings,
     setStreamShift,
@@ -174,13 +176,12 @@ function ModalFooter() {
       );
     },
 
-    async goLiveWithDefaultCodec() {
+    useDefaultCodec() {
       this.settingsService.actions.setDefaultVideoEncoder();
       // A loaded optimized profile was fetched for the previous encoder; drop it. A profile
       // fetch still in flight can restore it, so goLive also skips any profile fetched for
       // a different encoder than the one that will start.
       module.updateSettings({ optimizedProfile: undefined });
-      return module.confirmGoLive();
     },
 
     /**
@@ -209,126 +210,49 @@ function ModalFooter() {
   const [isCoolingDown, setIsCoolingDown] = useState(false);
   const isStreamShiftPromptShown = useRef(false);
 
-  const promptDualOutputDisplays = useCallback(() => {
+  const promptDualOutputDisplays = useCallback(async () => {
     alertInfo({
       name: 'dual-output-info-alert',
       text: $t(
         'To use Dual Output you must stream to at least one horizontal and one vertical platform.',
       ),
     });
+    return false;
   }, []);
 
-  const promptUseDefaultCodec = useCallback(async () => {
-    // If the user is not live but has an incompatible codec, prompt to change codec
-    let message = $t(
-      '%{videoCodec} codec is not supported for Multistream. Would you like to proceed with the H.264 codec or select another codec?',
-      { videoCodec: incompatibleRestreamCodecs(codec as EIncompatibleRestreamCodec) },
-    );
-
-    if (isStreamShiftMode) {
-      message = $t(
-        '%{videoCodec} codec is not supported for Stream Shift. Would you like to proceed with the H.264 codec or select another codec?',
-        {
-          videoCodec:
-            incompatibleRestreamCodecs(codec as EIncompatibleRestreamCodec) ?? $t('Video'),
-        },
-      );
-    }
-
-    if (isDualOutputMode) {
-      message = $t(
-        '%{videoCodec} codec is not supported for Dual Output streaming to more than two destinations. Would you like to proceed with the H.264 codec or select another codec?',
-        {
-          videoCodec:
-            incompatibleRestreamCodecs(codec as EIncompatibleRestreamCodec) ?? $t('Video'),
-        },
-      );
-    }
-
-    await promptAction({
-      title: $t('Incompatible Codec Detected'),
-      message,
-      btnText: $t('Use H.264 Codec'),
-      fn: () => void goLiveWithDefaultCodec(),
-      cancelBtnText: $t('Cancel'),
-      cancelBtnPosition: 'left',
-      secondaryActionText: $t('Select Codec'),
-      secondaryActionFn: showSettings,
-    });
-  }, [isStreamShiftMode, isDualOutputMode, codec, goLiveWithDefaultCodec, showSettings]);
-
-  const promptPlatformCodec = useCallback(
-    async ({ platform, codec, supportedCodecs }: IPlatformCodecIncompatibility) => {
-      const params = {
-        videoCodec: videoCodecLabel(codec),
-        platformName: getPlatformService(platform).displayName,
-      };
-      // "Use H.264 Codec" switches to x264, so only offer it when the platform takes H.264.
-      const canUseDefaultCodec = supportedCodecs.includes('h264');
-
-      await promptAction({
-        title: $t('Incompatible Codec Detected'),
-        message: canUseDefaultCodec
-          ? $t(
-              '%{videoCodec} codec is not supported by %{platformName}. Would you like to proceed with the H.264 codec or select another codec?',
-              params,
-            )
-          : $t(
-              '%{videoCodec} codec is not supported by %{platformName}. Please select another codec.',
-              params,
-            ),
-        btnText: canUseDefaultCodec ? $t('Use H.264 Codec') : $t('Select Codec'),
-        fn: canUseDefaultCodec ? () => void goLiveWithDefaultCodec() : showSettings,
-        cancelBtnText: $t('Cancel'),
-        cancelBtnPosition: 'left',
-        ...(canUseDefaultCodec
-          ? { secondaryActionText: $t('Select Codec'), secondaryActionFn: showSettings }
-          : {}),
-      });
-    },
-    [goLiveWithDefaultCodec, showSettings],
+  const promptUseDefaultCodec = useCallback(
+    () =>
+      incompatibleCodecPrompt({
+        codec,
+        isStreamShiftMode,
+        isDualOutputMode,
+        useDefaultCodec,
+        showSettings,
+      }),
+    [isStreamShiftMode, isDualOutputMode, codec, useDefaultCodec, showSettings],
   );
 
-  const promptMismatchAspectRatio = useCallback(async () => {
-    let message = '';
+  const promptPlatformCodec = useCallback(async () => {
+    const incompatibility = await getPlatformCodecIncompatibility();
+    if (!incompatibility) return true;
+    return platformCodecPrompt({ incompatibility, useDefaultCodec, showSettings });
+  }, [getPlatformCodecIncompatibility, useDefaultCodec, showSettings]);
 
-    if (isHorizontalAspectRatioMismatched && recordWhenStreaming) {
-      message = $t(
-        'Your base (canvas) resolution and output (scaled) resolution have different aspect ratios, which will cause your recording and stream to appear stretched or distorted. Would you like to continue anyway?',
-      );
-    } else if (isHorizontalAspectRatioMismatched) {
-      message = $t(
-        'Your horizontal base (canvas) resolution and output (scaled) resolution have different aspect ratios, which will cause your stream to appear stretched or distorted. Would you like to continue anyway?',
-      );
-    } else if (isVerticalAspectRatioMismatched) {
-      message = $t(
-        'Your vertical base (canvas) resolution and output (scaled) resolution have different aspect ratios, which will cause your stream to appear stretched or distorted. Would you like to continue anyway?',
-      );
-    } else {
-      message = $t(
-        'Your base (canvas) resolution and output (scaled) resolution have different aspect ratios.',
-      );
-    }
-
-    await promptAction({
-      title: $t('Mismatched Aspect Ratio'),
-      message,
-      btnText: $t('Continue'),
-      fn: () => {
-        confirmGoLive();
-      },
-      cancelBtnText: $t('Cancel'),
-      cancelBtnPosition: 'left',
-      secondaryActionText: $t('Update Resolution'),
-      secondaryActionFn: showVideoSettings,
-    });
-  }, [
-    confirmGoLive,
-    showVideoSettings,
-    recordWhenStreaming,
-    isHorizontalAspectRatioMismatched,
-    isVerticalAspectRatioMismatched,
-  ]);
+  const promptMismatchAspectRatio = useCallback(
+    () =>
+      mismatchAspectRatioPrompt({
+        isHorizontalAspectRatioMismatched,
+        isVerticalAspectRatioMismatched,
+        recordWhenStreaming,
+        showVideoSettings,
+      }),
+    [
+      showVideoSettings,
+      recordWhenStreaming,
+      isHorizontalAspectRatioMismatched,
+      isVerticalAspectRatioMismatched,
+    ],
+  );
 
   const promptStreamShift = useCallback(async () => {
     isStreamShiftPromptShown.current = true;
@@ -340,14 +264,32 @@ function ModalFooter() {
       btnText: $t('Switch to Streamlabs Desktop'),
       fn: () => {
         isStreamShiftPromptShown.current = false;
-        if (hasIncompatibleCodec) {
-          promptUseDefaultCodec();
-        } else {
-          setStreamShift(true);
-          // Close only after go live function has finished because closing the window destroys the Go Live form state,
-          // which stops the function prematurely because the values no longer exist.
-          goLive().then(() => close());
-        }
+        // promptAction does not await fn, so handle errors here rather than leaving them unhandled
+        void runPreflightChecklist([
+          {
+            name: 'incompatibleCodec',
+            shouldPrompt: !!hasIncompatibleCodec,
+            prompt: promptUseDefaultCodec,
+          },
+          {
+            name: 'aspectRatio',
+            shouldPrompt: isHorizontalAspectRatioMismatched || isVerticalAspectRatioMismatched,
+            prompt: promptMismatchAspectRatio,
+          },
+        ])
+          .then(async shouldContinue => {
+            if (!shouldContinue) return;
+            if (hasIncompatibleCodec) {
+              await confirmGoLive();
+              return;
+            }
+            setStreamShift(true);
+            // Close only after go live function has finished because closing the window destroys the Go Live form state,
+            // which stops the function prematurely because the values no longer exist.
+            await goLive();
+            close();
+          })
+          .catch((e: unknown) => console.error('Failed to go live after preflight prompts', e));
       },
       cancelBtnText: $t('Cancel'),
       cancelBtnPosition: 'left',
@@ -372,6 +314,10 @@ function ModalFooter() {
     close,
     forceStreamShiftGoLive,
     promptUseDefaultCodec,
+    promptMismatchAspectRatio,
+    isHorizontalAspectRatioMismatched,
+    isVerticalAspectRatioMismatched,
+    confirmGoLive,
     clearStreamShiftPending,
   ]);
 
@@ -404,46 +350,48 @@ function ModalFooter() {
   }, [isCoolingDown]);
 
   const handleGoLive = useCallback(async () => {
-    // Check to see if the user has at least one horizontal and one vertical target
-    if (!hasValidDisplayAssignment) {
-      promptDualOutputDisplays();
-      return;
-    }
+    // Prompts shown to the user before going live, in order. Each prompt can either
+    // continue to the next check or abort going live.
+    const canGoLive = await runPreflightChecklist([
+      {
+        // Dual Output requires at least one horizontal and one vertical target
+        name: 'dualOutputDisplays',
+        shouldPrompt: !hasValidDisplayAssignment,
+        prompt: promptDualOutputDisplays,
+      },
+      {
+        // Incompatible codec for restream, including Stream Shift mode. When a stream is
+        // detected on another device, promptStreamShift runs this prompt itself instead.
+        name: 'incompatibleCodec',
+        shouldPrompt: !!hasIncompatibleCodec,
+        prompt: promptUseDefaultCodec,
+      },
+      {
+        // Platforms whose ingest rejects the codec without OBS knowing (e.g. Kick and HEVC)
+        name: 'platformCodec',
+        shouldPrompt: true,
+        prompt: promptPlatformCodec,
+      },
+      {
+        name: 'aspectRatio',
+        shouldPrompt: isHorizontalAspectRatioMismatched || isVerticalAspectRatioMismatched,
+        prompt: promptMismatchAspectRatio,
+      },
+    ]);
 
-    const hasAspectRatioMismatch =
-      isHorizontalAspectRatioMismatched || isVerticalAspectRatioMismatched;
-
-    // Check for incompatible codec before going live (non-stream-shift case)
-    // Check for aspect ratio mismatch also so the aspect ratio is still checked
-    if (hasIncompatibleCodec && !hasAspectRatioMismatch) {
-      await promptUseDefaultCodec();
-      return;
-    }
-
-    // Platforms whose ingest rejects the codec without OBS knowing (e.g. Kick and HEVC)
-    const platformCodecIncompatibility = await getPlatformCodecIncompatibility();
-    if (platformCodecIncompatibility) {
-      await promptPlatformCodec(platformCodecIncompatibility);
-      return;
-    }
-
-    if (hasAspectRatioMismatch) {
-      await promptMismatchAspectRatio();
-      return;
-    }
+    if (!canGoLive) return;
 
     // StreamingService performs the Stream Shift check. This confirmation may
     // open Auto Optimizer first when the Go Live settings are eligible.
     await confirmGoLive();
   }, [
-    isPrime,
     hasValidDisplayAssignment,
     hasIncompatibleCodec,
-    promptUseDefaultCodec,
-    getPlatformCodecIncompatibility,
-    promptPlatformCodec,
     isHorizontalAspectRatioMismatched,
     isVerticalAspectRatioMismatched,
+    promptDualOutputDisplays,
+    promptUseDefaultCodec,
+    promptPlatformCodec,
     promptMismatchAspectRatio,
     confirmGoLive,
   ]);
