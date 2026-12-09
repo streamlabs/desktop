@@ -2004,22 +2004,9 @@ export class StreamingService
   }
 
   async finishStartStreaming(): Promise<unknown> {
-    if (this.views.isCustomIngestDualOutput) {
-      for (const display of ['horizontal', 'vertical'] as const) {
-        const { server, key } = this.getOutputStreamSettings(display);
-        if (!/^rtmps?:\/\/[^/\s]+/i.test(server) || !key?.trim()) {
-          const message = $t(
-            'Enter an RTMP server URL and stream key for the %{display} output in Settings > Stream.',
-            { display: display === 'horizontal' ? $t('Horizontal') : $t('Vertical') },
-          );
-          this.notificationsService.push({
-            type: ENotificationType.WARNING,
-            lifeTime: 6000,
-            message,
-          });
-          throwStreamError('DUAL_OUTPUT_SETUP_FAILED', undefined, message);
-        }
-      }
+    const isCustomIngestDualOutput = this.views.isCustomIngestDualOutput;
+    if (isCustomIngestDualOutput) {
+      this.validateCustomIngestDualOutput();
       await this.videoSettingsService.flushPendingCanvasSettings();
       this.RESET_STREAM_INFO();
     }
@@ -2040,19 +2027,41 @@ export class StreamingService
 
     const releaseOutputStart = videoOutputCoordinator.beginOutputStart();
     try {
-      return await this.finishStartStreamingWithReservation();
+      return await this.finishStartStreamingWithReservation(isCustomIngestDualOutput);
     } finally {
       releaseOutputStart();
     }
   }
 
-  private async finishStartStreamingWithReservation(): Promise<unknown> {
-    // register a promise that we should reject or resolve in the `handleStreamingSignal`
-    const startStreamingPromise = new Promise((resolve, reject) => {
-      this.resolveStartStreaming = resolve;
-      this.rejectStartStreaming = reject;
-    });
+  private rejectCustomIngestStart(message: string): never {
+    this.notificationsService.push({ type: ENotificationType.WARNING, lifeTime: 6000, message });
+    throwStreamError('DUAL_OUTPUT_SETUP_FAILED', undefined, message);
+  }
 
+  private validateCustomIngestDualOutput() {
+    if (!this.streamSettingsService.views.isCustomIngestDualOutputEligible) {
+      this.rejectCustomIngestStart(
+        $t(
+          'Dual Output with Custom Ingest requires Ultra. Turn off Dual Output to stream horizontally.',
+        ),
+      );
+    }
+    for (const display of ['horizontal', 'vertical'] as const) {
+      const { server, key } = this.getOutputStreamSettings(display);
+      if (!/^rtmps?:\/\/[^/\s]+/i.test(server) || !key?.trim()) {
+        this.rejectCustomIngestStart(
+          $t(
+            'Enter an RTMP server URL and stream key for the %{display} output in Settings > Stream.',
+            { display: display === 'horizontal' ? $t('Horizontal') : $t('Vertical') },
+          ),
+        );
+      }
+    }
+  }
+
+  private async finishStartStreamingWithReservation(
+    isCustomIngestDualOutput: boolean,
+  ): Promise<unknown> {
     const shouldConfirm = this.streamSettingsService.settings.warnBeforeStartingStream;
 
     if (shouldConfirm) {
@@ -2068,7 +2077,17 @@ export class StreamingService
       }
     }
 
-    const isCustomIngestDualOutput = this.views.isCustomIngestDualOutput;
+    if (isCustomIngestDualOutput !== this.views.isCustomIngestDualOutput) {
+      this.rejectCustomIngestStart(
+        $t('Your stream settings changed. Check your destinations and try again.'),
+      );
+    }
+    if (isCustomIngestDualOutput) this.validateCustomIngestDualOutput();
+
+    const startStreamingPromise = new Promise((resolve, reject) => {
+      this.resolveStartStreaming = resolve;
+      this.rejectStartStreaming = reject;
+    });
     const rawAudioTrack = isCustomIngestDualOutput ? this.getStreamingAudioTrack() : undefined;
     this.powerSaveId = remote.powerSaveBlocker.start('prevent-display-sleep');
 

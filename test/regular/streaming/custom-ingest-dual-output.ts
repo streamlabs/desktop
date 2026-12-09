@@ -1,4 +1,4 @@
-import { test, useWebdriver } from '../../helpers/webdriver';
+import { skipCheckingErrorsInLog, test, useWebdriver } from '../../helpers/webdriver';
 import {
   click,
   clickButton,
@@ -50,6 +50,7 @@ async function setUpAccount(isPrime: boolean) {
       user.state = {
         ...originalState,
         isPrime,
+        tier: isPrime ? 'ultra' : 'free',
         loginValidated: true,
         auth: {
           primaryPlatform: 'twitch',
@@ -93,7 +94,7 @@ async function openCustomIngestSettings() {
   await waitForDisplayed('button=Use recommended settings');
 }
 
-test('Ultra Custom Ingest preserves Dual Output and starts its configured RTMP outputs', async t => {
+test('Custom Ingest starts both outputs on Ultra and blocks Go Live after a downgrade', async t => {
   const client = getClient();
   const singleServer = 'rtmp://127.0.0.1/single';
   const horizontalServer = 'rtmp://live.twitch.tv/app';
@@ -260,6 +261,83 @@ test('Ultra Custom Ingest preserves Dual Output and starts its configured RTMP o
       ],
     );
     t.deepEqual(unexpectedCalls, []);
+
+    await client.execute(() => (window as any).clearCustomIngestOutputs());
+    await focusMain();
+    await showSettingsWindow('Stream', async () => {
+      await fillForm({ server: singleServer, key: 'single-test-key' });
+      await clickButton('Close');
+    });
+    await focusWindow('worker');
+    await client.execute(() => {
+      const user = (window as any).servicesManager.getResource('UserService');
+      user.validatePrimeStatus({ is_prime: false, tier: 'free', expires_soon: false });
+    });
+    await focusMain();
+    await client.waitUntil(
+      () =>
+        client.execute(() => {
+          const user = (window as any).servicesManager.getResource('UserService');
+          return user.views.isLoggedIn && !user.views.isPrime;
+        }),
+      { timeout: 5000, timeoutMsg: 'The Ultra downgrade did not reach the main window' },
+    );
+    t.true(await isDisplayed('#vertical-display'), 'Dual Output remains selected after downgrade');
+    skipCheckingErrorsInLog(); // The worker logs the expected rejection from the Go Live button.
+    await clickGoLive();
+    await focusWindow('worker');
+    await client.waitUntil(
+      () =>
+        client.execute(() => {
+          const notifications = (window as any).servicesManager.getResource('NotificationsService');
+          return notifications.state.notifications.some(
+            ({ message }: { message: string }) =>
+              message ===
+              'Dual Output with Custom Ingest requires Ultra. Turn off Dual Output to stream horizontally.',
+          );
+        }),
+      { timeout: 5000, timeoutMsg: 'Go Live did not explain how to continue after losing Ultra' },
+    );
+    const downgradedStarts = await client.execute(() => {
+      const streaming = (window as any).servicesManager.getResource('StreamingService');
+      const results = (window as any).customIngestResults;
+      const errorType = (attempt: Promise<unknown>) =>
+        attempt.then(
+          (): null => null,
+          (error: { type?: string }) => error?.type ?? null,
+        );
+      return errorType(streaming.goLive()).then(goLiveError =>
+        errorType(streaming.toggleStreaming(undefined, true)).then(forceStartError => ({
+          goLiveError,
+          forceStartError,
+          outputCount: results.outputs.length,
+          unexpectedCalls: results.unexpectedCalls,
+        })),
+      );
+    });
+    t.deepEqual(downgradedStarts, {
+      goLiveError: 'DUAL_OUTPUT_SETUP_FAILED',
+      forceStartError: 'DUAL_OUTPUT_SETUP_FAILED',
+      outputCount: 3,
+      unexpectedCalls: [],
+    });
+
+    await toggleDualOutputMode(false);
+    await waitForDisplayed('#vertical-display', { reverse: true });
+    await clickGoLive();
+    await focusWindow('worker');
+    await client.waitUntil(
+      () => client.execute(() => (window as any).customIngestResults.outputs.length === 4),
+      { timeout: 10000, timeoutMsg: 'Custom Ingest did not start after turning Dual Output off' },
+    );
+    const recoveryOutput = await client.execute(
+      () => (window as any).customIngestResults.outputs[3] as IStartedIngest,
+    );
+    t.deepEqual(recoveryOutput, {
+      context: 'horizontal',
+      server: singleServer,
+      key: 'single-test-key',
+    });
 
     await client.execute(() => (window as any).clearCustomIngestOutputs());
     await focusMain();

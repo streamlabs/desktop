@@ -459,12 +459,14 @@ class StreamSettingsView extends ViewHandler<IStreamSettingsState> {
     return this.getServiceViews(SettingsService);
   }
 
-  get isCustomIngestDualOutputEligible(): boolean {
+  get isCustomRtmpIngest(): boolean {
     return (
-      !this.protectedModeEnabled &&
-      this.getServiceViews(UserService).isPrime &&
-      this.settingsViews.values.Stream?.streamType === 'rtmp_custom'
+      !this.protectedModeEnabled && this.settingsViews.values.Stream?.streamType === 'rtmp_custom'
     );
+  }
+
+  get isCustomIngestDualOutputEligible(): boolean {
+    return this.isCustomRtmpIngest && this.getServiceViews(UserService).isPrime;
   }
 
   get obsStreamSettings(): ISettingsSubCategory[] {

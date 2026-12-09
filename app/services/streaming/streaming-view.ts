@@ -479,9 +479,10 @@ export class StreamInfoView<T extends Object> extends ViewHandler<T> {
     if (!this.userView.isLoggedIn || !this.info || !this.dualOutputView.dualOutputMode) {
       return false;
     }
+    // Keep routing tied to the editor selection. Entitlement is checked before either output starts.
     return this.protectedModeEnabled
       ? this.shouldSetupDualOutput
-      : this.streamSettingsView.isCustomIngestDualOutputEligible;
+      : this.streamSettingsView.isCustomRtmpIngest;
   }
 
   get isCustomIngestDualOutput(): boolean {
