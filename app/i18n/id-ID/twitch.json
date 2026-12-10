@@ -16,5 +16,6 @@
   "Stream Shift Error: Twitch is not live": "Kesalahan Stream Shift: Twitch tidak aktif",
   "Importing Your Existing Settings From Twitch Studio": "Importing Your Existing Settings From Twitch Studio",
   "Enhanced broadcasting is not available for live output editing": "Enhanced broadcasting is not available for live output editing",
-  "Twitch title limited to %{value} characters": "Twitch title limited to %{value} characters"
+  "Twitch title limited to %{value} characters": "Twitch title limited to %{value} characters",
+  "Rescale Output (%{resolution}) is not used with enhanced broadcasting. Twitch chooses the stream resolutions based on the Output (Scaled) Resolution in Settings > Video.": "Rescale Output (%{resolution}) is not used with enhanced broadcasting. Twitch chooses the stream resolutions based on the Output (Scaled) Resolution in Settings > Video."
 }
