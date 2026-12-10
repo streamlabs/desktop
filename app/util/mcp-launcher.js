@@ -56,9 +56,15 @@ function startMcpServer(app, logger = console) {
       windowsHide: true,
     });
     logger.log(`[mcp] started on http://127.0.0.1:${port}/mcp (pid ${child.pid}, log ${logFile})`);
-    child.on('exit', code => {
+    const startedAt = Date.now();
+    let ended = false;
+    const onEnd = code => {
+      if (ended) return; // 'error' and 'exit' can both fire for one failure
+      ended = true;
       child = null;
       if (stopped) return;
+      // A run that stayed up a while was healthy: only crash loops count toward the limit.
+      if (Date.now() - startedAt > 60000) restarts = 0;
       restarts += 1;
       if (restarts > MAX_RESTARTS) {
         logger.log(`[mcp] exited (${code}) ${MAX_RESTARTS} times; not restarting. See ${logFile}`);
@@ -69,6 +75,13 @@ function startMcpServer(app, logger = console) {
       setTimeout(() => {
         if (!stopped) launch();
       }, delay);
+    };
+    child.on('exit', onEnd);
+    // Without a listener, a failed spawn (e.g. blocked by security software) would throw in
+    // the main process and take Streamlabs down with it.
+    child.on('error', err => {
+      logger.log(`[mcp] failed to run: ${err && err.message}`);
+      onEnd('error');
     });
   };
 

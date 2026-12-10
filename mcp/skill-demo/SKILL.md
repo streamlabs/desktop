@@ -58,9 +58,13 @@ the streamer. Make it your own each time:
   15–40).
 
 Must-haves: one **gameplay** scene with `{"role": "game", "game": "<the game>"}` plus a
-`webcam`. The game is the show there: no text over it unless the streamer asks for some. The game capture fills the screen and shows a "Looking for a game to capture"
-placeholder until the game is running, then picks it up automatically (that is normal, nothing
-is wrong). A background is added to every scene automatically. Roles available: `background`,
+`webcam`. The game is the show there: no text over it unless the streamer asks for some. The
+gameplay fills the screen. If a capture card is connected (a console or another PC), it is used
+automatically; if the streamer names a card, pass it as `"device"`. If they want game capture on
+this PC instead of the card, call `add_to_scene` with `{"role": "game", "device": "this PC"}`
+(once: it switches every scene, and the reverse works by naming the card). Otherwise game capture shows
+a "Looking for a game to capture" placeholder until the game is running, then picks it up
+automatically (that is normal, nothing is wrong). A background is added to every scene automatically. Roles available: `background`,
 `game`, `webcam`, `text`, `sticker`, `alerts` (the Streamlabs Alert Box for follows/subs/donations),
 plus these when the streamer asks (each needs just one value):
 

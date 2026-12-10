@@ -16,6 +16,7 @@ import { Confirmer } from '../confirm.js';
 import { redact } from '../desktop/redact.js';
 import { Rect, rect } from '../layout/geometry.js';
 import { log } from '../log.js';
+import { isCamera } from '../roles.js';
 
 export interface Ctx {
   client: DesktopClient;
@@ -207,9 +208,9 @@ function ambiguous(matches: ItemDetail[], needle: string, sceneName: string): Er
  */
 export function findItem(items: ItemDetail[], name: string, sceneName: string): ItemDetail {
   const match = findItemByName(items, name, sceneName);
-  if (match.type === 'dshow_input' && !match.visible) {
+  if (isCamera(match) && !match.visible) {
     const live = items.find(
-      i => i.type === 'dshow_input' && i.visible && i.display === match.display,
+      i => isCamera(i) && i.visible && i.display === match.display,
     );
     if (live) return live;
   }
@@ -233,7 +234,7 @@ function findItemByName(items: ItemDetail[], name: string, sceneName: string): I
   const sub = items.filter(i => i.name.toLowerCase().includes(raw.toLowerCase()));
   if (sub.length === 1) return sub[0];
   // "webcam" matching both the live camera and its hidden copies is not really ambiguous.
-  if (sub.length > 1 && sub.every(i => i.type === 'dshow_input')) {
+  if (sub.length > 1 && sub.every(i => isCamera(i))) {
     return sub.find(i => i.visible) ?? sub[0];
   }
   if (sub.length > 1) throw ambiguous(sub, raw, sceneName);
