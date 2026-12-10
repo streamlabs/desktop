@@ -81,7 +81,7 @@ async function mockXApi(
     body: { data: { processing_info: { state: 'succeeded' } } },
   };
 
-  await fetchMock(t, /api\.x\.com\/2\/users\/me/, account.status, account.body);
+  await fetchMock(t, /^https:\/\/api\.x\.com\/2\/users\/me/, account.status, account.body);
   const initialize = overrides.initialize ?? {
     status: 200,
     body: { data: { id: 'mock-media-1' } },
@@ -89,19 +89,24 @@ async function mockXApi(
 
   await fetchMock(
     t,
-    /api\.x\.com\/2\/media\/upload\/initialize/,
+    /^https:\/\/api\.x\.com\/2\/media\/upload\/initialize/,
     initialize.status,
     initialize.body,
   );
-  await fetchMock(t, /api\.x\.com\/2\/media\/upload\/mock-media-1\/append/, 204);
+  await fetchMock(t, /^https:\/\/api\.x\.com\/2\/media\/upload\/mock-media-1\/append/, 204);
   await fetchMock(
     t,
-    /api\.x\.com\/2\/media\/upload\/mock-media-1\/finalize/,
+    /^https:\/\/api\.x\.com\/2\/media\/upload\/mock-media-1\/finalize/,
     finalize.status,
     finalize.body,
   );
-  await fetchMock(t, /api\.x\.com\/2\/media\/upload\?command=STATUS/, status.status, status.body);
-  await fetchMock(t, /api\.x\.com\/2\/tweets$/, 200, { data: { id: 'mock-post-1' } });
+  await fetchMock(
+    t,
+    /^https:\/\/api\.x\.com\/2\/media\/upload\?command=STATUS/,
+    status.status,
+    status.body,
+  );
+  await fetchMock(t, /^https:\/\/api\.x\.com\/2\/tweets$/, 200, { data: { id: 'mock-post-1' } });
   await focusMain();
 }
 

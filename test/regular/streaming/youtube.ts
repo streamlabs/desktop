@@ -327,5 +327,6 @@ test(
     await form.fillForm({ title: 'Streamlabs e2e upload test' });
     await clickButton('Upload');
     await waitForDisplayed('p=Opening in YouTube', { timeout: 120000 });
+    t.pass();
   }),
 );
