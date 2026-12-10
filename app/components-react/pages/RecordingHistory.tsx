@@ -601,11 +601,14 @@ function SLIDModal() {
 
 function ExportModal() {
   const { uploadInfo, cancelUpload, store } = useController(RecordingHistoryCtx);
-  const uploadModal = store.useState(s => s.uploadModal);
+  const storedModal = store.useState(s => s.uploadModal);
   const { uploadedBytes, totalBytes } = uploadInfo;
 
   // Shown for the whole upload, from before the first chunk lands until the post opens.
-  // The service clears uploadInfo before the complete and opening phases.
+  // The service clears uploadInfo before the complete and opening phases. Coming back to the
+  // page mid-upload starts with no modal state, so the service's own flag restores it.
+  const uploadModal =
+    storedModal ?? (uploadInfo.uploading ? { phase: 'uploading' as const } : null);
   if (!uploadModal) return <></>;
 
   const progress = uploadedBytes && totalBytes ? (uploadedBytes / totalBytes) * 100 : 0;

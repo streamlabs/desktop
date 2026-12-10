@@ -97,6 +97,17 @@ interface IProcessingInfo {
 // 280 characters "unless the account has X Premium" and don't say whether Basic counts; it doesn't.
 const PREMIUM_SUBSCRIPTION_TYPES = ['Premium', 'PremiumPlus'];
 
+/**
+ * X's weighted code point ranges (twitter-text's config): these count 1 toward a post's length,
+ * every other code point (CJK, emoji, ...) counts 2.
+ */
+export const LIGHT_RANGES = [
+  [0, 4351],
+  [8192, 8205],
+  [8208, 8223],
+  [8242, 8247],
+];
+
 const X_API = 'https://api.x.com/2';
 // The 5 MB append segment limit isn't in X's v2 docs; stay under it to be safe
 const CHUNK_SIZE = 4 * 1024 * 1024;
@@ -117,32 +128,35 @@ export class TwitterUploader {
     let cancelRequested = false;
 
     const doUpload = async (): Promise<IXPostResponse> => {
-      const stats = fs.lstatSync(filePath);
       const type = mime.getType(path.parse(filePath).ext) ?? 'video/mp4';
 
-      onProgress({ totalBytes: stats.size, uploadedBytes: 0 });
-
-      const init = await this.callX(`${X_API}/media/upload/initialize`, {
-        method: 'POST',
-        body: JSON.stringify({
-          media_type: type,
-          total_bytes: stats.size,
-          media_category: 'tweet_video',
-        }),
-      });
-      const { data: initData } = (await init.json()) as { data: { id: string } };
-      const mediaId = initData.id;
-
+      // Size the file from the open handle, so it can't change between the check and the reads
       const handle = await fs.promises.open(filePath, 'r');
+      let mediaId: string;
       try {
+        const totalBytes = (await handle.stat()).size;
+
+        onProgress({ totalBytes, uploadedBytes: 0 });
+
+        const init = await this.callX(`${X_API}/media/upload/initialize`, {
+          method: 'POST',
+          body: JSON.stringify({
+            media_type: type,
+            total_bytes: totalBytes,
+            media_category: 'tweet_video',
+          }),
+        });
+        const { data: initData } = (await init.json()) as { data: { id: string } };
+        mediaId = initData.id;
+
         const buffer = Buffer.alloc(CHUNK_SIZE);
         let uploadedBytes = 0;
         let segmentIndex = 0;
 
-        while (uploadedBytes < stats.size) {
+        while (uploadedBytes < totalBytes) {
           if (cancelRequested) throw new Error('The upload was canceled');
 
-          const size = Math.min(CHUNK_SIZE, stats.size - uploadedBytes);
+          const size = Math.min(CHUNK_SIZE, totalBytes - uploadedBytes);
           const { bytesRead } = await handle.read(buffer, 0, size, uploadedBytes);
           if (bytesRead !== size) {
             throw new Error(
@@ -160,7 +174,7 @@ export class TwitterUploader {
 
           uploadedBytes += size;
           segmentIndex += 1;
-          onProgress({ totalBytes: stats.size, uploadedBytes });
+          onProgress({ totalBytes, uploadedBytes });
         }
       } finally {
         await handle.close();

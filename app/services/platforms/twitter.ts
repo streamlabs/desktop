@@ -17,7 +17,6 @@ import { TDisplayType } from 'services/settings-v2';
 import { ENotificationType } from '../notifications';
 import { JsonrpcService } from '../api/jsonrpc';
 import * as remote from '@electron/remote';
-import { $t } from 'services/i18n';
 import { IXAccountType, NO_X_ACCOUNT_TYPE, TwitterUploader } from './twitter/uploader';
 import { lazyModule } from 'util/lazy-module';
 

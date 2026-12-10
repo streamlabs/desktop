@@ -68,8 +68,20 @@ export class YoutubeUploader {
     // a promise for when the upload is finished, and a function
     // that can be used to cancel the upload
     async function doUpload(): Promise<IYoutubeUploadResponse> {
+      // Size the file from the open handle, so it can't change between the check and the reads
+      const file = await fs.promises.open(filePath, 'r');
+      try {
+        return await uploadFile(file);
+      } finally {
+        // The handle opens before the upload session starts, so the close lives here and covers
+        // every exit of uploadFile: success, an error, a cancel, or a failed session start
+        await file.close();
+      }
+    }
+
+    async function uploadFile(file: fs.promises.FileHandle): Promise<IYoutubeUploadResponse> {
       const type = mime.getType(path.parse(filePath).ext) ?? 'application/octet-stream';
-      const totalBytes = fs.lstatSync(filePath).size;
+      const totalBytes = (await file.stat()).size;
 
       onProgress({ totalBytes, uploadedBytes: 0 });
 
@@ -134,7 +146,6 @@ export class YoutubeUploader {
         throw new Error('Did not receive upload location header!');
       }
 
-      const file = await fs.promises.open(filePath, 'r');
       const buffer = Buffer.alloc(CHUNK_SIZE);
 
       // The session URL is pre-signed, so these calls don't need auth
@@ -170,70 +181,68 @@ export class YoutubeUploader {
         );
       }
 
-      try {
-        let offset = 0;
-        let attempt = 0;
-        let stalled = 0;
-        let needsStatus = false;
+      let offset = 0;
+      let attempt = 0;
+      let stalled = 0;
+      let needsStatus = false;
 
-        while (true) {
-          if (cancelRequested) return Promise.reject('The upload was canceled');
+      while (true) {
+        if (cancelRequested) return Promise.reject('The upload was canceled');
 
-          let response: Response | null = null;
-          try {
-            response = needsStatus ? await queryStatus() : await putChunk(offset);
-          } catch (e: unknown) {
-            // A dropped connection is resumable like a 5xx; a failed file read is not
-            if (!(e instanceof TypeError)) throw e;
-          }
-
-          if (response && [200, 201].includes(response.status)) {
-            // Final upload call contains info about the created video
-            return (await response.json()) as IYoutubeUploadResponse;
-          }
-
-          if (response?.status === 308) {
-            // If the Range header can't be read (it isn't CORS-safelisted), a 308 after a chunk
-            // means YouTube took it, which is all the old uploader assumed
-            const next =
-              needsStatus || response.headers.has('Range')
-                ? nextByteFrom(response)
-                : Math.min(offset + CHUNK_SIZE, totalBytes);
-            if (!needsStatus) {
-              stalled = next > offset ? 0 : stalled + 1;
-              if (stalled >= MAX_STALLED_CHUNKS) {
-                throw new Error('The YouTube upload stopped making progress');
-              }
-            }
-            offset = next;
-            attempt = 0;
-            needsStatus = false;
-            onProgress({ totalBytes, uploadedBytes: offset });
-            continue;
-          }
-
-          if (response?.status === 404) {
-            throw new Error('The YouTube upload session expired. Please start the upload again.');
-          }
-
-          if (response && !RETRYABLE_STATUSES.includes(response.status)) {
-            throw new Error(
-              `Got unexpected video chunk upload status ${
-                response.status
-              }: ${await response.text()}`,
-            );
-          }
-
-          // Resumable failure: back off, then ask YouTube where to resume from
-          attempt += 1;
-          if (attempt > MAX_RETRIES) {
-            throw new Error(`The YouTube upload failed after ${MAX_RETRIES} retries`);
-          }
-          await sleep(retryDelayMs(attempt, response));
-          needsStatus = true;
+        let response: Response | null = null;
+        try {
+          response = needsStatus ? await queryStatus() : await putChunk(offset);
+        } catch (e: unknown) {
+          // A dropped connection is resumable like a 5xx; a failed file read is not
+          if (!(e instanceof TypeError)) throw e;
         }
-      } finally {
-        await file.close();
+
+        if (response && [200, 201].includes(response.status)) {
+          // The last chunk's 200/201 is the only signal for it, so report it before returning
+          onProgress({ totalBytes, uploadedBytes: totalBytes });
+          // Final upload call contains info about the created video
+          return (await response.json()) as IYoutubeUploadResponse;
+        }
+
+        if (response?.status === 308) {
+          // If the Range header can't be read (it isn't CORS-safelisted), a 308 after a chunk
+          // means YouTube took it, which is all the old uploader assumed
+          const next =
+            needsStatus || response.headers.has('Range')
+              ? nextByteFrom(response)
+              : Math.min(offset + CHUNK_SIZE, totalBytes);
+          if (!needsStatus) {
+            stalled = next > offset ? 0 : stalled + 1;
+            if (stalled >= MAX_STALLED_CHUNKS) {
+              throw new Error('The YouTube upload stopped making progress');
+            }
+          }
+          // Only forward progress earns fresh retries, or repeated 5xx then 308 at the same
+          // offset would retry forever
+          if (next > offset) attempt = 0;
+          offset = next;
+          needsStatus = false;
+          onProgress({ totalBytes, uploadedBytes: offset });
+          continue;
+        }
+
+        if (response?.status === 404) {
+          throw new Error('The YouTube upload session expired. Please start the upload again.');
+        }
+
+        if (response && !RETRYABLE_STATUSES.includes(response.status)) {
+          throw new Error(
+            `Got unexpected video chunk upload status ${response.status}: ${await response.text()}`,
+          );
+        }
+
+        // Resumable failure: back off, then ask YouTube where to resume from
+        attempt += 1;
+        if (attempt > MAX_RETRIES) {
+          throw new Error(`The YouTube upload failed after ${MAX_RETRIES} retries`);
+        }
+        await sleep(retryDelayMs(attempt, response));
+        needsStatus = true;
       }
     }
 

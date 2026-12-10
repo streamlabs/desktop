@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { $t } from 'services/i18n';
-import { IXAccountType, IXPostOptions, TXReplySettings } from 'services/platforms/twitter/uploader';
+import {
+  IXAccountType,
+  IXPostOptions,
+  LIGHT_RANGES,
+  TXReplySettings,
+} from 'services/platforms/twitter/uploader';
 import {
   CheckboxInput,
   createBinding,
@@ -15,6 +20,7 @@ import { Rule } from 'antd/lib/form';
 import InputWrapper from 'components-react/shared/inputs/InputWrapper';
 import { Services } from 'components-react/service-provider';
 import { useVuex } from 'components-react/hooks';
+import { validateCodePointWeight } from 'util/weighted-length';
 
 const X_POST_MAX_LENGTH = 280;
 
@@ -25,21 +31,13 @@ const X_POST_MAX_LENGTH = 280;
 const xPostMaxLength = (account: IXAccountType) =>
   account.isPremium || account.lookupFailed ? undefined : X_POST_MAX_LENGTH;
 
-const URL_PATTERN = /https?:\/\/\S+/g;
-
-/** The length X counts for a post, where every link is 23 characters however long it is */
-function xPostLength(text: string) {
-  const links = text.match(URL_PATTERN) ?? [];
-  return text.replace(URL_PATTERN, '').length + links.length * 23;
-}
-
 /**
  * The reason the post can't be sent, checked before anything uploads.
  */
 export function validateXForm(f: IXFormState, account: IXAccountType): string | undefined {
   if (!f.text.trim()) return $t('Post text is required to post to X');
   const maxLength = xPostMaxLength(account);
-  if (maxLength !== undefined && xPostLength(f.text) > maxLength) {
+  if (maxLength !== undefined && !validateCodePointWeight(f.text, maxLength, LIGHT_RANGES)) {
     return $t('X posts are limited to %{max} characters', { max: maxLength });
   }
   // buildXPostOptions drops a poll with no duration, so ask for one instead
@@ -156,7 +154,7 @@ export function buildXPostOptions(f: IXFormState): IXPostOptions {
       description: orUndefined(f.mediaDescription),
       preview_media_id: orUndefined(f.previewMediaId),
       tagged_user_ids: taggedUserIds.length ? taggedUserIds : undefined,
-      embeddable: f.embeddable || undefined,
+      embeddable: f.embeddable,
       ...(Object.keys(callToActions).length ? { call_to_actions: callToActions } : {}),
     },
   };
@@ -181,7 +179,7 @@ export default function XPostForm(p: {
   // Counts the way X does, so a link is 23 characters however long it is
   const lengthRule: Rule = {
     validator: (rule, value?: string) =>
-      maxLength === undefined || xPostLength(value ?? '') <= maxLength
+      maxLength === undefined || validateCodePointWeight(value ?? '', maxLength, LIGHT_RANGES)
         ? Promise.resolve()
         : Promise.reject(
             new Error(
