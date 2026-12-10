@@ -292,10 +292,15 @@ export class TikTokService
   }
 
   async afterStopStream(): Promise<void> {
-    if (this.state.broadcastId && !this.streamingService.views.isSwitchingStream) {
-      console.log('Ending TikTok stream', this.state.broadcastId);
-      await this.endStream(this.state.broadcastId);
-      this.showReplaysNotification();
+    try {
+      if (!!this.state.broadcastId && !this.streamingService.views.isSwitchingStream) {
+        await this.endStream(this.state.broadcastId);
+        this.showReplaysNotification();
+      }
+      this.SET_BROADCAST_ID('');
+    } catch (e: unknown) {
+      console.error('Error ending TikTok stream: ', e);
+      this.postNotification($t('Error ending TikTok stream'));
     }
 
     // clear server url and stream key
