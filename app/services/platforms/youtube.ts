@@ -189,6 +189,14 @@ export interface IYoutubeCategory {
   };
 }
 
+export interface IYoutubeLanguage {
+  id: string;
+  snippet: {
+    hl: string; // BCP-47 code for the language
+    name: string;
+  };
+}
+
 export interface IYoutubeVideo {
   id: string;
   snippet: {
@@ -1042,6 +1050,8 @@ export class YoutubeService
   getHeaders(req: IPlatformRequest, authorized = false) {
     return {
       'Content-Type': 'application/json',
+      // platformRequest sends only these headers, so keep the caller's (e.g. X-Upload-Content-Length)
+      ...(req.headers as Record<string, string>),
       ...(authorized ? { Authorization: `Bearer ${this.oauthToken}` } : {}),
     };
   }
@@ -1067,13 +1077,20 @@ export class YoutubeService
     );
   }
 
-  private async fetchCategories(): Promise<IYoutubeCategory[]> {
+  async fetchCategories(): Promise<IYoutubeCategory[]> {
     // region should be in "ISO 3166 alpha 2" format
     const locale = this.i18nService.state.locale;
     const region = locale.split('-')[1];
     const endpoint = `${this.apiBase}/videoCategories?part=snippet&regionCode=${region}&locale=${locale}`;
     const collection = await this.requestYoutube<IYoutubeCollection<IYoutubeCategory>>(endpoint);
     return collection.items.filter(category => category.snippet.assignable);
+  }
+
+  async fetchLanguages(): Promise<IYoutubeLanguage[]> {
+    const locale = this.i18nService.state.locale;
+    const endpoint = `${this.apiBase}/i18nLanguages?part=snippet&hl=${locale}`;
+    const collection = await this.requestYoutube<IYoutubeCollection<IYoutubeLanguage>>(endpoint);
+    return collection.items;
   }
 
   private async updateCategory(broadcastId: string, categoryId: string) {
@@ -1550,6 +1567,10 @@ export class YoutubeService
     return `${youtubeDomain}/live_chat?v=${broadcastId}&is_popout=1`;
   }
 
+  getPostUrl(id: string) {
+    return `https://www.youtube.com/watch?v=${id}`;
+  }
+
   /**
    * Returns an IYoutubeStartStreamOptions object for a given broadcastId
    */
@@ -1653,6 +1674,15 @@ export class YoutubeService
     )
       .then(json => Number(json.items[0].statistics.subscriberCount))
       .catch(() => 0);
+  }
+
+  async fetchMadeForKidsDefault() {
+    return this.requestYoutube<{ items: { status: { selfDeclaredMadeForKids?: boolean } }[] }>(
+      `${this.apiBase}/channels?part=status&mine=true`,
+      false,
+    )
+      .then(json => !!json.items[0]?.status?.selfDeclaredMadeForKids)
+      .catch(() => false);
   }
 
   @mutation()

@@ -18,8 +18,13 @@ import { byOS, OS } from 'util/operating-systems';
 import { JsonrpcService } from './api/jsonrpc';
 import { NavigationService, UsageStatisticsService, SharedStorageService } from 'app-services';
 import { getPlatformService } from 'services/platforms';
-import { IYoutubeUploadResponse } from 'services/platforms/youtube/uploader';
+import {
+  IYoutubeUploadResponse,
+  IYoutubeVideoUploadOptions,
+} from 'services/platforms/youtube/uploader';
 import { YoutubeService } from 'services/platforms/youtube';
+import { TwitterPlatformService } from 'services/platforms/twitter';
+import { IXPostOptions } from 'services/platforms/twitter/uploader';
 export interface IRecordingEntry {
   timestamp: string;
   filename: string;
@@ -57,6 +62,19 @@ class RecordingModeViews extends ViewHandler<IRecordingModeState> {
   formattedTimestamp(timestamp: string) {
     return moment(timestamp).fromNow();
   }
+}
+
+/** What a failed upload rejects with. missingScopes means remerging the account can fix it. */
+export interface IUploadError {
+  message: string;
+  missingScopes: boolean;
+}
+
+// A cancel isn't a failure, so it gets no error
+function toUploadError(e: unknown): IUploadError | null {
+  const message = e instanceof Error ? e.message : String(e);
+  if (message === 'The upload was canceled') return null;
+  return { message, missingScopes: !!(e as { missingScopes?: boolean })?.missingScopes };
 }
 
 export class RecordingModeService extends PersistentStatefulService<IRecordingModeState> {
@@ -237,23 +255,20 @@ export class RecordingModeService extends PersistentStatefulService<IRecordingMo
     this.navigationService.navigate('RecordingHistory');
   }
 
-  async uploadToYoutube(filename: string) {
+  async uploadToYoutube(filename: string, options: IYoutubeVideoUploadOptions) {
     const yt = getPlatformService('youtube') as YoutubeService;
     this.SET_UPLOAD_INFO({ uploading: true });
 
-    const { cancel, complete } = yt.uploader.uploadVideo(
-      filename,
-      { title: filename, description: '', privacyStatus: 'private' },
-      progress => {
-        this.SET_UPLOAD_INFO({
-          uploadedBytes: progress.uploadedBytes,
-          totalBytes: progress.totalBytes,
-        });
-      },
-    );
+    const { cancel, complete } = yt.uploader.uploadVideo(filename, options, progress => {
+      this.SET_UPLOAD_INFO({
+        uploadedBytes: progress.uploadedBytes,
+        totalBytes: progress.totalBytes,
+      });
+    });
 
     this.cancelFunction = cancel;
     let result: IYoutubeUploadResponse | null = null;
+    let error: IUploadError | null = null;
 
     try {
       result = await complete;
@@ -266,17 +281,85 @@ export class RecordingModeService extends PersistentStatefulService<IRecordingMo
       this.usageStatisticsService.recordAnalyticsEvent('RecordingHistory', {
         type: 'UploadYouTubeError',
       });
+      error = toUploadError(e);
+    }
+
+    this.cancelFunction = () => {};
+
+    // Check for confirmation of the upload result before clearing the upload info
+    // so the progress bar stays full while the thumbnail uploads. This ensures that
+    // a failed thumbnail doesn't make show as a failed upload.
+    if (result && options.thumbnail) {
+      await yt
+        .fetchNewToken()
+        .then(() => yt.uploadThumbnail(options.thumbnail, result.id))
+        .catch(() => {
+          this.notificationsService.actions.push({
+            message: $t('Please upload thumbnail manually on YouTube.'),
+            type: ENotificationType.WARNING,
+          });
+        });
+    }
+
+    this.CLEAR_UPLOAD_INFO();
+
+    if (error) return Promise.reject(error);
+
+    if (result) {
+      this.usageStatisticsService.recordAnalyticsEvent('RecordingHistory', {
+        type: 'UploadYouTubeSuccess',
+        privacy: options.privacyStatus,
+      });
+      return result.id;
+    }
+  }
+
+  onProgress(progress: { uploadedBytes: number; totalBytes: number }) {
+    this.SET_UPLOAD_INFO({
+      uploadedBytes: progress.uploadedBytes,
+      totalBytes: progress.totalBytes,
+    });
+  }
+
+  async uploadToX(filename: string, options: IXPostOptions) {
+    const x = getPlatformService('twitter') as TwitterPlatformService;
+    this.SET_UPLOAD_INFO({ uploading: true });
+
+    const { cancel, complete } = x.uploader.uploadVideo(filename, options, progress => {
+      this.SET_UPLOAD_INFO({
+        uploadedBytes: progress.uploadedBytes,
+        totalBytes: progress.totalBytes,
+      });
+    });
+
+    this.cancelFunction = cancel;
+    let postId: string | null = null;
+    let error: IUploadError | null = null;
+
+    try {
+      postId = (await complete).id;
+    } catch (e: unknown) {
+      Sentry.withScope(scope => {
+        scope.setTag('feature', 'recording-history');
+        console.error('Got error posting X video', e);
+      });
+
+      this.usageStatisticsService.recordAnalyticsEvent('RecordingHistory', {
+        type: 'UploadXError',
+      });
+      error = toUploadError(e);
     }
 
     this.cancelFunction = () => {};
     this.CLEAR_UPLOAD_INFO();
 
-    if (result) {
+    if (error) return Promise.reject(error);
+
+    if (postId) {
       this.usageStatisticsService.recordAnalyticsEvent('RecordingHistory', {
-        type: 'UploadYouTubeSuccess',
-        privacy: 'private',
+        type: 'UploadXSuccess',
       });
-      return result.id;
+      return postId;
     }
   }
 

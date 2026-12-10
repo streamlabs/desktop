@@ -1,4 +1,9 @@
-import { test, useWebdriver } from '../../helpers/webdriver';
+import {
+  skipCheckingErrorsInLog,
+  test,
+  TExecutionContext,
+  useWebdriver,
+} from '../../helpers/webdriver';
 import {
   clickGoLive,
   prepareToGoLive,
@@ -8,12 +13,127 @@ import {
   waitForStreamStart,
 } from '../../helpers/modules/streaming';
 import { addDummyAccount, withUser } from '../../helpers/webdriver/user';
-import { fillForm } from '../../helpers/modules/forms';
-import { waitForDisplayed } from '../../helpers/modules/core';
+import { fillForm, useForm } from '../../helpers/modules/forms';
+import {
+  click,
+  clickButton,
+  focusMain,
+  selectElements,
+  waitForDisplayed,
+} from '../../helpers/modules/core';
+import {
+  fetchMock,
+  fetchMockCalls,
+  installFetchMock,
+  resetFetchMock,
+} from '../../helpers/webdriver/network';
+import { showUploadForm, recordClip } from '../../helpers/modules/recording';
 
 // not a react hook
 // eslint-disable-next-line react-hooks/rules-of-hooks
 useWebdriver();
+
+/**
+ * Click the displayed button with this text. promptAction's modal keeps antd's own OK button,
+ * labelled Close and hidden, ahead of the footer's real Close in the DOM, so `button=Close`
+ * alone finds the hidden one first and is never clickable.
+ */
+async function clickVisibleButton(buttonText: string) {
+  for (const $button of await selectElements(`button=${buttonText}`)) {
+    if (await $button.isDisplayed()) {
+      await click($button);
+      return;
+    }
+  }
+  throw new Error(`No displayed button with the text ${buttonText}`);
+}
+
+const PROGRESS_CANCEL = '.button--default=Cancel';
+
+interface IMockedResponse {
+  status: number;
+  body: object;
+}
+
+/**
+ * Mock the X API calls a recording upload makes. Every call succeeds unless overridden: a
+ * non-Premium account, then initialize, append, finalize and the Post. Leaves the main window
+ * focused, ready to drive the upload form.
+ * @param overrides - the account lookup, the initialize or finalize call, or the processing status
+ * check, to make it fail or stay pending instead
+ */
+async function mockXApi(
+  t: TExecutionContext,
+  overrides: {
+    account?: IMockedResponse;
+    initialize?: IMockedResponse;
+    finalize?: IMockedResponse;
+    status?: IMockedResponse;
+  } = {},
+) {
+  const account = overrides.account ?? {
+    status: 200,
+    body: { data: { subscription_type: 'None', verified: false } },
+  };
+  const finalize = overrides.finalize ?? { status: 200, body: { data: {} } };
+  const status = overrides.status ?? {
+    status: 200,
+    body: { data: { processing_info: { state: 'succeeded' } } },
+  };
+
+  await fetchMock(t, /api\.x\.com\/2\/users\/me/, account.status, account.body);
+  const initialize = overrides.initialize ?? {
+    status: 200,
+    body: { data: { id: 'mock-media-1' } },
+  };
+
+  await fetchMock(
+    t,
+    /api\.x\.com\/2\/media\/upload\/initialize/,
+    initialize.status,
+    initialize.body,
+  );
+  await fetchMock(t, /api\.x\.com\/2\/media\/upload\/mock-media-1\/append/, 204);
+  await fetchMock(
+    t,
+    /api\.x\.com\/2\/media\/upload\/mock-media-1\/finalize/,
+    finalize.status,
+    finalize.body,
+  );
+  await fetchMock(t, /api\.x\.com\/2\/media\/upload\?command=STATUS/, status.status, status.body);
+  await fetchMock(t, /api\.x\.com\/2\/tweets$/, 200, { data: { id: 'mock-post-1' } });
+  await focusMain();
+}
+
+/** The X API calls the mocks have seen, oldest first, as `METHOD url` strings */
+async function xApiCalls(t: TExecutionContext) {
+  return (await fetchMockCalls(t)).filter(call => call.includes('api.x.com/2/'));
+}
+
+/**
+ * Start an upload whose processing never finishes, so the progress modal stays up with its
+ * Cancel button, then click that button.
+ * @param statusAfterCancel - what X answers to the next processing status check
+ */
+async function startUploadAndCancel(t: TExecutionContext, statusAfterCancel: IMockedResponse) {
+  await resetFetchMock(t);
+  await mockXApi(t, {
+    finalize: {
+      status: 200,
+      body: { data: { processing_info: { state: 'pending', check_after_secs: 3 } } },
+    },
+    status: statusAfterCancel,
+  });
+  await showUploadForm('x-twitter', 'x-post');
+  await fillForm('x-post', { text: 'Streamlabs e2e cancel' });
+  await clickButton('Upload');
+  // The progress modal's own button. The form's closing modal also has a Cancel, but not this class.
+  await waitForDisplayed(PROGRESS_CANCEL, {
+    timeout: 30000,
+    timeoutMsg: 'The upload progress modal did not appear',
+  });
+  await click(PROGRESS_CANCEL);
+}
 
 test('Streaming to X', withUser('twitch', { prime: true, multistream: true }), async t => {
   await addDummyAccount('twitter');
@@ -36,4 +156,212 @@ test('Streaming to X', withUser('twitch', { prime: true, multistream: true }), a
   await waitForStreamStart();
   await stopStream();
   t.pass();
+});
+
+test('Post a recording to X', withUser('twitch', { prime: true }), async t => {
+  // The dummy X account can't really post, so the upload is expected to fail
+  skipCheckingErrorsInLog();
+  await addDummyAccount('twitter');
+  await recordClip();
+
+  // Cancel closes the form without uploading
+  await showUploadForm('x-twitter', 'x-post');
+  await clickButton('Cancel');
+  await waitForDisplayed('[data-name="x-post"]', { reverse: true });
+
+  // Submitting with the dummy token shows the upload error to the user
+  await showUploadForm('x-twitter', 'x-post');
+  await useForm('x-post').fillForm({ text: 'Streamlabs e2e post test' });
+  await clickButton('Upload');
+  await waitForDisplayed('span*=Upload to X failed', { timeout: 60000 });
+  await clickVisibleButton('Close');
+
+  // From here the X API is mocked. Each case resets the mocks and sets its own responses.
+  await installFetchMock(t);
+
+  // Case 1: an account without X Premium is held to 280 characters, so a longer post is
+  // refused before anything is uploaded
+  await mockXApi(t);
+  await showUploadForm('x-twitter', 'x-post');
+  await useForm('x-post').fillForm({ text: 'x'.repeat(281) });
+  await clickButton('Upload');
+  await waitForDisplayed('span=X posts are limited to 280 characters', {
+    timeout: 10000,
+    timeoutMsg: 'Case 1: the 281 character post was not refused for a non-Premium account',
+  });
+  // The refused form reopens with the text kept, so nothing typed is lost
+  await waitForDisplayed('[data-name="x-post"]', {
+    timeout: 10000,
+    timeoutMsg: 'Case 1: the refused form did not reopen',
+  });
+  t.is(
+    (await useForm('x-post').readFields()).text,
+    'x'.repeat(281),
+    'Case 1: the reopened form lost the post text',
+  );
+  await clickButton('Cancel');
+  await waitForDisplayed('[data-name="x-post"]', { reverse: true });
+
+  // Case 2: X rejecting the finalize call shows its reason to the user
+  await resetFetchMock(t);
+  await mockXApi(t, { finalize: { status: 500, body: { detail: 'mock finalize failure' } } });
+  await showUploadForm('x-twitter', 'x-post');
+  await useForm('x-post').fillForm({ text: 'Streamlabs e2e finalize failure' });
+  await clickButton('Upload');
+  await waitForDisplayed('.ant-modal-confirm-content*=mock finalize failure', {
+    timeout: 60000,
+    timeoutMsg: 'Case 2: the finalize failure reason was not shown',
+  });
+  await clickVisibleButton('Close');
+
+  // Case 3: X failing to process the video shows its reason to the user
+  await resetFetchMock(t);
+  await mockXApi(t, {
+    finalize: {
+      status: 200,
+      body: {
+        data: {
+          processing_info: { state: 'failed', error: { message: 'mock processing failure' } },
+        },
+      },
+    },
+  });
+  await showUploadForm('x-twitter', 'x-post');
+  await useForm('x-post').fillForm({ text: 'Streamlabs e2e processing failure' });
+  await clickButton('Upload');
+  await waitForDisplayed('.ant-modal-confirm-content*=mock processing failure', {
+    timeout: 60000,
+    timeoutMsg: 'Case 3: the video processing failure reason was not shown',
+  });
+  await clickVisibleButton('Close');
+
+  // Case 4: a token without the needed scope asks to remerge instead of opening the form
+  await resetFetchMock(t);
+  await mockXApi(t, {
+    account: {
+      status: 403,
+      body: {
+        type: 'https://api.x.com/2/problems/missing-scopes',
+        title: 'Forbidden',
+        detail: 'mock missing scope',
+      },
+    },
+  });
+  await click('i.icon-x-twitter');
+  await waitForDisplayed('span=X needs more access', {
+    timeout: 10000,
+    timeoutMsg: 'Case 4: the remerge prompt was not shown when opening the form',
+  });
+  t.is(
+    (await selectElements('[data-name="x-post"]')).length,
+    0,
+    'Case 4: the X post form opened although the token lacks a scope',
+  );
+  await clickVisibleButton('Close');
+
+  // Case 4b: a token that can read the account but lacks the post scopes passes the form's check,
+  // so X refuses the upload itself. That must ask to remerge, not show the raw X API error.
+  await resetFetchMock(t);
+  await mockXApi(t, {
+    initialize: {
+      status: 403,
+      body: {
+        type: 'https://api.x.com/2/problems/missing-scopes',
+        title: 'Forbidden',
+        detail: 'mock missing post scope',
+      },
+    },
+  });
+  await showUploadForm('x-twitter', 'x-post');
+  await useForm('x-post').fillForm({ text: 'Streamlabs e2e missing post scope' });
+  await clickButton('Upload');
+  await waitForDisplayed('span=Upload to X failed', {
+    timeout: 30000,
+    timeoutMsg: 'Case 4b: the upload failure was not shown',
+  });
+  // The remerge prompt's message replaces the X API error text
+  await waitForDisplayed('.ant-modal-confirm-content*=Remerge your X account', {
+    timeout: 10000,
+    timeoutMsg: 'Case 4b: a missing post scope showed the X API error instead of asking to remerge',
+  });
+  await clickVisibleButton('Close');
+
+  // Case 5: with every call succeeding, the upload runs through to the Post and hands off to X
+  await resetFetchMock(t);
+  await mockXApi(t);
+  await showUploadForm('x-twitter', 'x-post');
+  await useForm('x-post').fillForm({ text: 'Streamlabs e2e mocked post test' });
+  await clickButton('Upload');
+  await waitForDisplayed('p=Opening in X', {
+    timeout: 60000,
+    interval: 250,
+    timeoutMsg: 'Case 5: the mocked upload did not reach the hand-off to X',
+  });
+
+  // The mocks were reset for this case, and the short clip fits one append chunk, so the
+  // account lookup and each upload step are called once
+  const xCalls = await xApiCalls(t);
+  t.deepEqual(
+    xCalls,
+    [
+      'GET https://api.x.com/2/users/me?user.fields=subscription_type,verified',
+      'POST https://api.x.com/2/media/upload/initialize',
+      'POST https://api.x.com/2/media/upload/mock-media-1/append',
+      'POST https://api.x.com/2/media/upload/mock-media-1/finalize',
+      'POST https://api.x.com/2/tweets',
+    ],
+    `Case 5: the upload should initialize, append, finalize and then post, got: ${xCalls.join(
+      ', ',
+    )}`,
+  );
+
+  // Case 6: canceling while X is still processing the video stops the upload and posts nothing
+  await waitForDisplayed('p=Opening in X', {
+    reverse: true,
+    timeout: 15000,
+    timeoutMsg: 'Case 6: the hand-off modal from Case 5 did not close',
+  });
+  await startUploadAndCancel(t, {
+    status: 200,
+    body: { data: { processing_info: { state: 'pending', check_after_secs: 1 } } },
+  });
+  await waitForDisplayed(PROGRESS_CANCEL, {
+    reverse: true,
+    timeout: 30000,
+    timeoutMsg: 'Case 6: the canceled upload did not close its progress modal',
+  });
+  const canceledCalls = await xApiCalls(t);
+  t.true(
+    canceledCalls.some(call => call.includes('command=STATUS')),
+    `Case 6: processing was never polled, so the cancel was not tested, got: ${canceledCalls.join(
+      ', ',
+    )}`,
+  );
+  t.false(
+    canceledCalls.includes('POST https://api.x.com/2/tweets'),
+    `Case 6: a canceled upload still posted, got: ${canceledCalls.join(', ')}`,
+  );
+
+  // Case 7: canceling when X finishes processing before the next check must also post nothing.
+  // The uploader checks for a cancel again right before the Post.
+  await startUploadAndCancel(t, {
+    status: 200,
+    body: { data: { processing_info: { state: 'succeeded' } } },
+  });
+  await waitForDisplayed(PROGRESS_CANCEL, {
+    reverse: true,
+    timeout: 30000,
+    timeoutMsg: 'Case 7: the progress modal did not close after the cancel',
+  });
+  const lateCalls = await xApiCalls(t);
+  t.true(
+    lateCalls.some(call => call.includes('command=STATUS')),
+    `Case 7: processing was never polled, so the cancel was not tested, got: ${lateCalls.join(
+      ', ',
+    )}`,
+  );
+  t.false(
+    lateCalls.includes('POST https://api.x.com/2/tweets'),
+    `Case 7: a canceled upload still posted once processing finished, got: ${lateCalls.join(', ')}`,
+  );
 });

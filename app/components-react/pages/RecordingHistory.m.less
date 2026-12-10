@@ -28,15 +28,24 @@
 
 .action-group {
   margin-left: auto;
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
 }
 
 .action {
   margin-right: 16px;
   font-weight: 500;
+  display: flex;
+  align-items: center;
+
+  i {
+    margin-right: 7px;
+  }
 
   &:hover {
     cursor: pointer;
-    text-decoration: underline;
+    color: var(--teal) !important;
   }
 }
 
@@ -62,15 +71,6 @@
   &:hover {
     cursor: pointer;
     text-decoration: underline;
-  }
-}
-
-.upload-form {
-  width: 200px;
-  margin-left: 16px !important;
-
-  :global(.ant-form-item) {
-    margin-bottom: 0;
   }
 }
 
@@ -139,5 +139,49 @@
 
   &:hover {
     cursor: pointer;
+  }
+}
+
+.upload-form {
+  width: 100%;
+  height: 60vh;
+  padding-right: 16px !important;
+
+  :global(.ant-form-item) {
+    margin-bottom: 0;
+  }
+
+  :global(label.ant-form-item-required::before) {
+    color: var(--warning) !important;
+  }
+
+  :global(.os-scrollbar) {
+    width: 4px;
+
+    &:hover,
+    &:active {
+      width: 6px;
+    }
+  }
+
+  :global(.os-scrollbar-track) {
+    background: var(--section);
+    border-radius: 0 3px 3px 0;
+  }
+
+  :global(.os-scrollbar-handle) {
+    background-color: var(--solid-input);
+    border: 2px solid var(--border);
+    border-right: 1px solid var(--border);
+    border-radius: 10px;
+  }
+
+  :global(.ant-row.ant-form-item) {
+    margin-top: 4px;
+    margin-bottom: 0px;
+  }
+
+  :global(.ant-form-item .ant-form-item-label) {
+    padding-bottom: 2px;
   }
 }
