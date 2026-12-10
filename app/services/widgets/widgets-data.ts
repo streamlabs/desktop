@@ -674,7 +674,7 @@ export const WidgetDisplayData = (platform?: string): { [x: number]: IWidgetDisp
     description: $t('Show off the count of live viewers by platform.'),
     demoVideo: false,
     demoFilename: 'source-viewer-count.png',
-    supportList: ['YouTube', 'Twitch', 'Facebook', 'X'],
+    supportList: ['YouTube', 'Twitch', 'Facebook', 'X', 'Kick'],
     icon: 'fas fa-eye',
     group: 'essential',
   },
