@@ -736,33 +736,6 @@ test(
     t.pass();
   },
 );
-const incompatibleEncoderLabels = [
-  'QuickSync HEVC',
-  'NVIDIA HEVC',
-  'AMD HEVC',
-  'QuickSync AV1',
-  'NVIDIA AV1',
-  'AMD AV1',
-  'AOM AV1',
-];
-
-/** Selects the first incompatible encoder the machine offers, failing with the offered list if none */
-async function chooseIncompatibleEncoder() {
-  for (const label of incompatibleEncoderLabels) {
-    try {
-      await fillForm('Streaming', { Encoder: label });
-      return;
-    } catch (e: unknown) {
-      console.debug(`Encoder "${label}" not available on device, this may be expected`, e);
-    }
-  }
-  throw new Error(
-    `No incompatible encoder is offered on this machine (tried: ${incompatibleEncoderLabels.join(
-      ', ',
-    )})`,
-  );
-}
-
 async function submitWithIncompatibleCodecAndMismatchedAspectRatio() {
   await prepareToGoLive();
   // prepareToGoLive's 100x100 output is not an option of the Video settings list, so it leaves the
@@ -778,14 +751,12 @@ async function submitWithIncompatibleCodecAndMismatchedAspectRatio() {
       outputHeight: Math.floor(outputHeight / 2),
     },
   });
-  await showSettingsWindow('Output', async () => {
-    await fillForm({ Mode: 'Advanced' });
-    // The Encoder field only renders after the Mode change is applied
-    await sleep(1000);
-    await chooseIncompatibleEncoder();
-    await clickButton('Close');
-  });
-  await sleep(1000);
+  // Set through the settings API rather than the Encoder dropdown, which only lists the encoders
+  // the machine has (a CI runner has none of the HEVC/AV1 ones). The prompt reads the setting value,
+  // and obs_qsv11_hevc is one of EIncompatibleRestreamCodec.
+  const settingsService = (await getApiClient()).getResource<SettingsService>('SettingsService');
+  settingsService.setSettingValue('Output', 'Mode', 'Advanced');
+  settingsService.setSettingValue('Output', 'Encoder', 'obs_qsv11_hevc');
 
   // Second target, so the encoder goes out to two platforms (multistream) and the codec check applies
   await clickGoLive();

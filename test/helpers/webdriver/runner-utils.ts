@@ -225,3 +225,17 @@ export async function waitForElectronInstancesExist() {
     throw new Error(`Timed out waiting for Electron instances to exit after ${elapsed}ms`);
   }
 }
+
+/*
+ * Executes a test step and logs its name if it fails.
+ * @remarks - useful for debugging tests that iterate over a series of UI interactions that use
+ * the same element, making it easier to identify which interaction failed.
+ */
+export async function executeWithLogging(name: string, fn: () => Promise<unknown>) {
+  try {
+    return await fn();
+  } catch (e: unknown) {
+    console.log(`Changing connections failed at step: ${name}`);
+    throw e;
+  }
+}
