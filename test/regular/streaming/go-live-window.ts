@@ -11,6 +11,7 @@ import {
   dismissAlert,
   focusChild,
   isDisplayed,
+  select,
   tooltipExists,
   waitForDisplayed,
 } from '../../helpers/modules/core';
@@ -28,6 +29,8 @@ import { toggleDualOutputMode } from '../../helpers/modules/dual-output';
 import { sleep } from '../../helpers/sleep';
 import { getApiClient } from '../../helpers/api-client';
 import type { VideoSettingsService } from '../../../app/services/settings-v2/video';
+import { SettingsService } from '../../../app/services/settings';
+import { EScaleType } from '../../../obs-api';
 
 // not a react hook
 // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -502,6 +505,75 @@ test(
     // } finally {
     //   await removeDummyAccount('patreon');
     // }
+  },
+);
+
+test(
+  'Go Live - Enhanced broadcasting rescale output warning',
+  withUser('twitch', { prime: false }),
+  async (t: TExecutionContext) => {
+    const rescaleWarning = '[data-name="rescale-output-warning"]';
+    const settingsService = (await getApiClient()).getResource<SettingsService>('SettingsService');
+
+    // RescaleRes is only part of the Output settings once a rescale filter is selected
+    function setRescaleFilter(filter: EScaleType) {
+      settingsService.setSettingValue('Output', 'RescaleFilter', filter);
+      if (filter !== EScaleType.Disable) {
+        settingsService.setSettingValue('Output', 'RescaleRes', '852x480');
+      }
+    }
+
+    async function waitForWarningHidden(message: string) {
+      await (await select(rescaleWarning)).waitForDisplayed({
+        reverse: true,
+        timeout: 2000,
+        timeoutMsg: message,
+      });
+    }
+
+    await prepareToGoLive();
+    settingsService.setSettingValue('Output', 'Mode', 'Advanced');
+    setRescaleFilter(EScaleType.Area);
+
+    await clickGoLive();
+    await waitForSettingsWindowLoaded();
+
+    // Case 1: Rescale Output alone does not show the warning
+    await assertFormContains({ isEnhancedBroadcasting: false });
+    await waitForWarningHidden(
+      'Case 1: Warning should be hidden while enhanced broadcasting is off',
+    );
+
+    // Case 2: Enhanced broadcasting with Rescale Output shows the configured resolution
+    await fillForm({ isEnhancedBroadcasting: true });
+    await waitForDisplayed(rescaleWarning, {
+      timeout: 2000,
+      timeoutMsg: 'Case 2: Warning should show with enhanced broadcasting and Rescale Output',
+    });
+    t.true(
+      (await (await select(rescaleWarning)).getText()).includes('852x480'),
+      'Case 2: Warning should include the configured rescale resolution',
+    );
+
+    // Case 3: Disabling Rescale Output hides the warning
+    setRescaleFilter(EScaleType.Disable);
+    await waitForWarningHidden('Case 3: Warning should be hidden when Rescale Output is disabled');
+
+    // Case 4: Re-enabling Rescale Output shows the warning again
+    setRescaleFilter(EScaleType.Area);
+    await waitForDisplayed(rescaleWarning, {
+      timeout: 2000,
+      timeoutMsg: 'Case 4: Warning should return when Rescale Output is re-enabled',
+    });
+
+    // Case 5: Disabling enhanced broadcasting hides the warning
+    await fillForm({ isEnhancedBroadcasting: false });
+    await waitForWarningHidden(
+      'Case 5: Warning should be hidden when enhanced broadcasting is disabled',
+    );
+
+    await clickButton('Close');
+    t.pass();
   },
 );
 

@@ -16,6 +16,7 @@ interface IViewerCountState extends IWidgetCommonState {
       youtube: boolean;
       facebook: boolean;
       twitter: boolean;
+      kick: boolean;
     };
   };
 }
@@ -32,6 +33,7 @@ export function ViewerCount() {
             <CheckboxInput label={$t('YouTube Viewers')} {...w.bind.youtube} />
             <CheckboxInput label={$t('Facebook Viewers')} {...w.bind.facebook} />
             <CheckboxInput label={$t('X Viewers')} {...w.bind.twitter} />
+            <CheckboxInput label={$t('Kick Viewers')} {...w.bind.kick} />
           </InputWrapper>
 
           <FontFamilyInput label={$t('Font')} {...w.bind.font} />
@@ -54,6 +56,7 @@ export class ViewerCountModule extends WidgetModule<IViewerCountState> {
         youtube: data.settings.types.youtube.enabled,
         facebook: data.settings.types.facebook.enabled,
         twitter: data.settings.types.twitter?.enabled,
+        kick: data.settings.types.kick?.enabled,
       },
     };
   }
@@ -67,6 +70,7 @@ export class ViewerCountModule extends WidgetModule<IViewerCountState> {
         twitch: { enabled: settings.twitch },
         facebook: { enabled: settings.facebook },
         twitter: { enabled: settings.twitter },
+        kick: { enabled: settings.kick },
       },
     };
   }
