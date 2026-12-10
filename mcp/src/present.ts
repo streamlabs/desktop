@@ -1,3 +1,4 @@
+import { isCamera } from './roles.js';
 /**
  * The scene as the MODEL should see it.
  *
@@ -27,7 +28,7 @@ export interface PresentableItem {
 }
 
 export function presentForModel<T extends PresentableItem>(items: T[]): T[] {
-  const liveCam = items.some(i => i.type === 'dshow_input' && i.visible);
+  const liveCam = items.some(i => isCamera(i) && i.visible);
   const strips = items.filter(i => FRAME_STRIP_RE.test(i.name));
 
   const out: T[] = [];
@@ -54,7 +55,7 @@ export function presentForModel<T extends PresentableItem>(items: T[]): T[] {
       }
       continue;
     }
-    if (i.type === 'dshow_input') {
+    if (isCamera(i)) {
       // With a live camera, hide the inactive copies. With the webcam "off", show one entry.
       if (liveCam ? !i.visible : offCamShown) continue;
       if (!liveCam) offCamShown = true;

@@ -26,10 +26,12 @@ import {
   TITLE_SAFE_MARGIN,
   anchorRect,
   describeRect,
+  isFullBleed,
 } from '../layout/geometry.js';
 import { log } from '../log.js';
 import { describeCameraEffects, nvidiaCameraEffects } from '../desktop/nvidia.js';
 import { FRAME_STRIP_RE, presentForModel } from '../present.js';
+import { GAMEPLAY_CARD_NAME, isCamera, isGameplay } from '../roles.js';
 import { PATTERNS, Pattern, drawBackground } from '../assets/draw.js';
 import { encodePng } from '../assets/png.js';
 import { ASSET_DIR, textAsset } from '../assets/store.js';
@@ -195,9 +197,10 @@ const itemSchema = z.object({
     .describe(
       'Can be left out when obvious: an item with "emoji" is a sticker, with "game" a game ' +
         'capture, with "text" a text label. ' +
-        'background = full-screen color block; game = game capture (shared by all scenes; it ' +
-        'shows a "Looking for a game" placeholder until the game runs, then captures it ' +
-        'automatically); ' +
+        'background = full-screen color block; game = the gameplay, shared by all scenes: from ' +
+        'a capture card when one is connected (a console or another PC), otherwise game ' +
+        'capture on this PC, which shows a "Looking for a game" placeholder until the game ' +
+        'runs, then captures it automatically; ' +
         'webcam = your camera (shared by all scenes); text = a text label; sticker = a big ' +
         'color emoji as decoration (optionally animated); alerts = the Streamlabs Alert Box ' +
         'widget (follows, subs, donations pop up here); widget = another Streamlabs widget ' +
@@ -234,6 +237,16 @@ const itemSchema = z.object({
     .optional()
     .describe('For role "sticker": a gentle animation. Default none.'),
   game: z.string().optional().describe('For role "game": the game name, e.g. "Minecraft".'),
+  device: z
+    .string()
+    .optional()
+    .describe(
+      'For role "game": which gameplay source to use. A capture card by name or part of it ' +
+        '(e.g. "HD60"), or "this PC" for game capture on this computer even though a capture ' +
+        'card is connected. Only when the streamer asks: a connected card is used ' +
+        'automatically. Giving it switches the gameplay in EVERY scene (it is shared); to ' +
+        'switch, call add_to_scene with {"role": "game", "device": ...} on one gameplay scene.',
+    ),
   color: z
     .string()
     .optional()
@@ -400,15 +413,221 @@ function nvidiaCamera(devices: DeviceOption[]): DeviceOption | undefined {
 }
 
 /**
- * Which device a NEW webcam source opens: the real camera, never the NVIDIA Broadcast one.
+ * Which device a NEW webcam source opens: the camera chosen in Streamlabs setup, else the real
+ * camera (not a virtual one), never the gameplay capture card.
  *
  * Effect changes reconfigure the camera pipeline, so the clean sequence is: release the
- * camera, change the effect, then attach to the processed camera. The webcam therefore starts
- * on the real camera, and set_camera switches to NVIDIA Broadcast after the effect is set.
+ * camera, change the effect, then attach to the processed camera. set_camera handles that
+ * whether the webcam starts on the real camera or on NVIDIA Broadcast ("off" releases either).
  */
 async function initialWebcamDevice(ctx: Ctx): Promise<DeviceOption | undefined> {
-  const devices = await knownCameras(ctx);
+  // Never the gameplay capture card, whether detected or named by the streamer.
+  const card = findSource(await ctx.resolver.sources(), GAMEPLAY_CARD_NAME);
+  const cardDevice = card ? (await settingsOf(ctx, card.sourceId)).video_device_id : undefined;
+  const all = await knownCameras(ctx);
+  const devices = all.filter(d => !isCaptureCard(d) && d.value !== cardDevice);
+
+  // The camera the streamer picked in Streamlabs setup comes first (it may be NVIDIA Broadcast).
+  // Streamlabs also fills this with the first device when its picker opens, so it is not always
+  // a deliberate choice: never let it be a capture card.
+  const chosen = await defaultCamera(ctx, all);
+  // Nor a virtual camera other than NVIDIA Broadcast (OBS/Streamlabs virtual cam: black or a
+  // feedback loop of the stream itself).
+  const virtualOther =
+    !!chosen && VIRTUAL_CAMERA.test(chosen.description) && !NVIDIA_CAMERA.test(chosen.description);
+  if (chosen && chosen.value !== cardDevice && !isCaptureCard(chosen) && !virtualOther) {
+    return chosen;
+  }
+
   return devices.find(d => !VIRTUAL_CAMERA.test(d.description)) ?? devices[0];
+}
+
+/**
+ * The default camera chosen during Streamlabs setup (DefaultHardwareService), if it is still
+ * connected. NVIDIA Broadcast registers one camera per architecture; only the "(Win32)" one loads
+ * in this x64 build, so a pick of the other one maps to it.
+ */
+async function defaultCamera(ctx: Ctx, devices: DeviceOption[]): Promise<DeviceOption | undefined> {
+  let id: string | undefined;
+  try {
+    const st = await ctx.client.request<{ defaultVideoDevice?: string | null }>(
+      'DefaultHardwareService',
+      'state',
+    );
+    id = st?.defaultVideoDevice ?? undefined;
+  } catch {
+    return undefined;
+  }
+  if (!id) return undefined;
+  const dev = devices.find(d => d.value === id);
+  if (!dev) return undefined;
+  return NVIDIA_CAMERA.test(dev.description) ? nvidiaCamera(devices) ?? dev : dev;
+}
+
+/**
+ * Capture cards (HDMI in from a console or another PC) register as cameras, so they are told
+ * apart by maker and name. The OBS device id is "<name>:<Windows device path>", and a USB path
+ * carries the vendor id: Elgato 0fd9, AVerMedia 07ca, Magewell 2935. Elgato also makes cameras:
+ * Facecam is one, and Cam Link is almost always used to plug in a camera, so both stay cameras.
+ * Detection only picks the default: build_scene takes "device" to name the card explicitly.
+ */
+const CAPTURE_CARD_VENDOR = /vid_(0fd9|07ca|2935)\b/i;
+const CAPTURE_CARD_NAME = /game capture|hd60|4k60|4k ?x\b|4k ?s\b|4k pro|live gamer|avermedia|magewell|ripsaw|genki|capture|hdmi/i;
+// Cameras that would otherwise match: Elgato Cam Link / Facecam, AVerMedia webcams (PW313,
+// PW513, Live Streamer CAM 313/513), Logitech's "Logi Capture" virtual camera, anything "webcam".
+const CAMERA_EXCEPTIONS = /cam ?link|facecam|webcam|logi capture|\bpw ?\d{3}\b|streamer cam|\bcam ?\d{3}\b/i;
+
+function isCaptureCard(d: DeviceOption): boolean {
+  if (VIRTUAL_CAMERA.test(d.description) || CAMERA_EXCEPTIONS.test(d.description)) return false;
+  // Test hook: treat a named device as a capture card (for testing without card hardware).
+  const forced = process.env.SLD_TEST_CAPTURE_CARD;
+  if (forced && d.description.toLowerCase().includes(forced.toLowerCase())) return true;
+  return CAPTURE_CARD_VENDOR.test(d.value) || CAPTURE_CARD_NAME.test(d.description);
+}
+
+/**
+ * The capture card for gameplay: the one named in "device", else the one detected. Throws when
+ * "device" matches nothing, listing the video devices so the agent can ask or pick.
+ */
+async function gameplayCardDevice(
+  ctx: Ctx,
+  wanted: string | undefined,
+): Promise<DeviceOption | undefined> {
+  const devices = await knownCameras(ctx);
+  if (wanted) {
+    const match = matchDevice(devices, wanted);
+    if (!match) {
+      throw new Error(
+        `No video device matching "${wanted}". Video devices: ` +
+          `${JSON.stringify(devices.map(d => d.description))}.`,
+      );
+    }
+    return match;
+  }
+  return devices.find(isCaptureCard);
+}
+
+/**
+ * A capture card the streamer added by hand has a name like "Video Capture Device", so it would
+ * be taken for a webcam (frames, NVIDIA switching, webcam layout). Give it the gameplay name so
+ * every tool treats it as the gameplay from then on. Returns the adopted source, if any.
+ */
+async function adoptManualCard(
+  ctx: Ctx,
+  sources: SourceRef[],
+  wanted: string | undefined,
+  warnings: string[],
+): Promise<SourceRef | undefined> {
+  const devices = await knownCameras(ctx);
+  for (const s of sources.filter(x => x.type === 'dshow_input')) {
+    // Never take over the webcam ("Webcam", "Webcam (NVIDIA Broadcast)", ...) unless named.
+    if (!wanted && s.name.startsWith(WEBCAM_NAME)) continue;
+    const id = (await settingsOf(ctx, s.sourceId)).video_device_id;
+    const dev = devices.find(d => d.value === id);
+    if (!dev) continue;
+    if (wanted ? matchDevice([dev], wanted) : isCaptureCard(dev)) {
+      await ctx.commands.renameSource(s.sourceId, GAMEPLAY_CARD_NAME);
+      ctx.resolver.invalidate();
+      warnings.push(
+        `Using the existing capture card source "${s.name}" for gameplay, renamed to ` +
+          `"${GAMEPLAY_CARD_NAME}".`,
+      );
+      return findSource(await ctx.resolver.sources(), GAMEPLAY_CARD_NAME);
+    }
+  }
+  return undefined;
+}
+
+/** "device" values that mean game capture on this PC rather than a capture card. */
+const LOCAL_GAME = /^(this (pc|computer)|pc|computer|local|game ?capture|no( capture)? card|none)$/i;
+
+/**
+ * Fill the screen with the gameplay item once it appears. Game capture's placeholder gives it a
+ * size right away; a capture card without a signal has none, so it is fitted as 1080p.
+ */
+async function fillWithGameplay(
+  ctx: Ctx,
+  scene: SceneRef,
+  canvas: Canvas,
+  name: string,
+  warnings: string[],
+): Promise<ItemDetail> {
+  const isCard = name === GAMEPLAY_CARD_NAME;
+  // A capture card can take several seconds to deliver its first frame.
+  const item = await waitForItem(ctx, scene, name, true, isCard ? 30 : 20);
+  if (item.sourceWidth > 0) {
+    await ctx.commands.stretchToScreen(scene, toItemRef(item));
+  } else {
+    await place(ctx, scene, item, canvas, { anchor: 'center', widthPercent: 100, flush: true });
+    if (isCard) {
+      warnings.push(
+        'The capture card shows no picture yet: check that the console or PC is on and its ' +
+          'HDMI goes into the card.',
+      );
+    }
+  }
+  return item;
+}
+
+/**
+ * Gameplay is shared by all scenes. When the streamer picks a different gameplay source (a
+ * capture card instead of game capture, or the reverse), put it in place of the old one in
+ * every scene: same spot in the stack, filling the screen. The old source is kept, just unused.
+ */
+async function switchGameplayEverywhere(
+  ctx: Ctx,
+  name: string,
+  canvas: Canvas,
+  warnings: string[],
+): Promise<void> {
+  ctx.resolver.invalidate();
+  const src = findSource(await ctx.resolver.sources(), name);
+  if (!src) return;
+  const switched: string[] = [];
+  for (const scene of await ctx.resolver.sceneList()) {
+    const items = (await sceneDetail(ctx, scene)).filter(i => i.display === 'horizontal');
+    const old = items.filter(i => isGameplay(i) && i.name !== name);
+    if (!old.length) continue;
+    let mine = items.find(i => i.name === name);
+    if (!mine) {
+      await ctx.commands.addExistingSource(scene, src.sourceId);
+      mine = await fillWithGameplay(ctx, scene, canvas, name, []);
+      // Keep this scene's own setup of its gameplay: hidden stays hidden, and a gameplay
+      // window (not full screen) keeps its spot and width.
+      const was = old[0];
+      if (!isFullBleed(was.rect, canvas)) {
+        const w = mine.sourceWidth > 0 ? mine.sourceWidth : 1920;
+        const s = was.rect.width / w;
+        await ctx.client.request(mine.resourceId, 'setTransform', [
+          { position: { x: was.rect.x, y: was.rect.y }, scale: { x: s, y: s } },
+        ]);
+      }
+      if (!was.visible) await ctx.commands.setVisibility(scene, toItemRef(mine), false);
+    }
+    // Take the old gameplay's place in the stack (above it), then remove the old item.
+    await ctx.commands.reorder(scene, toItemRef(mine), old[0].sceneItemId, 'before');
+    for (const o of old) await ctx.commands.removeItem(scene, toItemRef(o));
+    switched.push(scene.name);
+  }
+  ctx.resolver.invalidate();
+  if (switched.length) {
+    const what = name === GAMEPLAY_CARD_NAME ? 'the capture card' : 'game capture on this PC';
+    warnings.push(`Switched the gameplay to ${what} in: ${switched.join(', ')}.`);
+  }
+}
+
+/**
+ * Capture card settings. It stays open when hidden (a card has no one else to share with, and
+ * reopening it costs seconds), and its own audio (the game sound over HDMI) is captured with
+ * the video and played into the stream mix.
+ */
+function captureCardSettings(dev: DeviceOption): Record<string, unknown> {
+  return {
+    video_device_id: dev.value,
+    deactivate_when_not_showing: false,
+    use_custom_audio_device: false,
+    audio_output_mode: 0, // capture audio only: into the stream mix, not the speakers
+  };
 }
 
 function matchDevice(devices: DeviceOption[], wanted: string): DeviceOption | undefined {
@@ -437,7 +656,7 @@ async function liveCamera(ctx: Ctx): Promise<SourceRef | undefined> {
   const ordered = [active, ...scenes.filter(x => x.id !== active.id)];
   for (const scene of ordered) {
     const cam = (await sceneDetail(ctx, scene)).find(
-      i => i.display === 'horizontal' && i.type === 'dshow_input' && i.visible,
+      i => i.display === 'horizontal' && isCamera(i) && i.visible,
     );
     if (cam) return (await ctx.resolver.sources()).find(x => x.sourceId === cam.sourceId);
   }
@@ -958,7 +1177,7 @@ async function placeClear(
   const blockers = items.filter(
     i =>
       i.rect.width > 0 &&
-      (i.type === 'dshow_input' ||
+      (isCamera(i) ||
         i.type.startsWith('text_gdiplus') ||
         i.name.startsWith(ALERT_BOX_NAME) ||
         FRAME_STRIP_RE.test(i.name) ||
@@ -977,7 +1196,7 @@ async function placeClear(
   };
   // The asked-for spot, then corners (farthest from the webcam first, so decorations balance
   // the layout), then edges: decorations look best out of the middle.
-  const cam = items.find(i => i.type === 'dshow_input' && i.rect.width > 0);
+  const cam = items.find(i => isCamera(i) && i.rect.width > 0);
   const camCenter = cam
     ? { x: cam.rect.x + cam.rect.width / 2, y: cam.rect.y + cam.rect.height / 2 }
     : { x: canvas[0] / 2, y: canvas[1] }; // no webcam: prefer the top corners
@@ -1078,7 +1297,7 @@ async function designNotes(ctx: Ctx, focus: SceneRef[]): Promise<string[]> {
         if (st.font?.face) fonts.add(String(st.font.face));
         if (typeof st.color === 'number') textColors.add(fromObsColor(st.color));
       }
-      const cam = items.find(i => i.type === 'dshow_input' && i.rect.width > 0);
+      const cam = items.find(i => isCamera(i) && i.rect.width > 0);
       if (cam && cam.rect.width < canvas[0] * 0.9) {
         camQuadrants.set(scene.name, quadrant(cam.rect, canvas));
       }
@@ -1133,7 +1352,7 @@ async function designNotes(ctx: Ctx, focus: SceneRef[]): Promise<string[]> {
       // Readability over a pattern: the pattern color matters, not just the background. (Not
       // in a gameplay scene: there the text sits on the game, which covers the pattern.)
       const coveredByGame = items.some(
-        i => i.type === 'game_capture' && i.rect.width >= canvas[0] * 0.9,
+        i => isGameplay(i) && i.rect.width >= canvas[0] * 0.9,
       );
       if (pattern && !coveredByGame) {
         for (const { item, st } of texts) {
@@ -1181,7 +1400,7 @@ async function designNotes(ctx: Ctx, focus: SceneRef[]): Promise<string[]> {
         i =>
           i.rect.width > 0 &&
           i.rect.width < canvas[0] * 0.9 &&
-          (i.type === 'dshow_input' ||
+          (isCamera(i) ||
             i.type.startsWith('text_gdiplus') ||
             / Sticker \d+$/.test(i.name)),
       );
@@ -1467,7 +1686,7 @@ function placeWhenSized(p: Omit<PendingPlacement, 'until'>): void {
               await place(p.ctx, p.scene, item, await canvasOf(p.ctx), p.opts);
               // A camera that just started: now keep the scene's text clear of it (its text was
               // laid out while it had no size) and draw a waiting frame.
-              if (item.type === 'dshow_input') await afterWebcamChange(p.ctx, p.scene);
+              if (isCamera(item)) await afterWebcamChange(p.ctx, p.scene);
               // A frame waiting for this camera goes on after it has its real size and spot.
               const frameJob = pendingPlacements.find(
                 q =>
@@ -1633,7 +1852,7 @@ export function registerStudio(server: McpServer, ctx: Ctx): void {
       description:
         'Create a scene and fill it in ONE call. List the items by role and the server ' +
         'picks the source types, sizes, positions and stacking order (background at the ' +
-        'back, text on top). The webcam and game capture are shared, so every scene reuses ' +
+        'back, text on top). The webcam and gameplay are shared, so every scene reuses ' +
         'the same ones. Decorate with stickers: {"role": "sticker", "emoji": "🌸"}. ' +
         'Example: {"name": "Gameplay", "items": [{"role": "game", "game": ' +
         '"<the game>"}, {"role": "webcam", "anchor": "bottom-right", "width_percent": 25}]}.',
@@ -1766,17 +1985,20 @@ export function registerStudio(server: McpServer, ctx: Ctx): void {
           const has = (role: Role) =>
             existing.some(i =>
               role === 'webcam'
-                ? i.type === 'dshow_input'
+                ? isCamera(i)
                 : role === 'game'
-                ? i.type === 'game_capture'
+                ? isGameplay(i)
                 : role === 'background'
                 ? i.name === `${sceneRef.name} Background`
                 : role === 'alerts'
                 ? i.name.startsWith(ALERT_BOX_NAME)
                 : false,
             );
-          const skipped = items.filter(it => it.role !== 'text' && has(it.role)).map(it => it.role);
-          const todo = items.filter(it => it.role === 'text' || !has(it.role));
+          // Text can repeat. A game item that names a source ("device") switches the gameplay.
+          const repeatable = (it: BuildItem) =>
+            it.role === 'text' || (it.role === 'game' && !!it.device);
+          const skipped = items.filter(it => !repeatable(it) && has(it.role)).map(it => it.role);
+          const todo = items.filter(it => repeatable(it) || !has(it.role));
           if (!todo.length) {
             return fail(`"${sceneRef.name}" already has: ${skipped.join(', ')}. Nothing to add.`);
           }
@@ -2063,7 +2285,7 @@ export function registerStudio(server: McpServer, ctx: Ctx): void {
             }
 
             if (webcam_frame === true) {
-              const cam = items.find(i => i.type === 'dshow_input' && i.visible);
+              const cam = items.find(i => isCamera(i) && i.visible);
               if (cam) {
                 const strip = items.find(i => FRAME_STRIP_RE.test(i.name));
                 const color =
@@ -2417,7 +2639,7 @@ export function registerStudio(server: McpServer, ctx: Ctx): void {
       guard('set_camera', () =>
         serial(async () => {
           const sources = await ctx.resolver.sources();
-          const cams = sources.filter(s => s.type === 'dshow_input');
+          const cams = sources.filter(s => isCamera(s));
           if (!cams.length) {
             return fail('There is no webcam yet. Add one with build_scene (role "webcam") first.');
           }
@@ -2461,7 +2683,7 @@ async function webcamOff(ctx: Ctx) {
   let hidden = 0;
   for (const scene of scenes) {
     const items = (await sceneDetail(ctx, scene)).filter(
-      i => i.display === 'horizontal' && i.type === 'dshow_input' && i.visible,
+      i => i.display === 'horizontal' && isCamera(i) && i.visible,
     );
     for (const i of items) {
       await ctx.commands.setVisibility(scene, toItemRef(i), false);
@@ -2505,7 +2727,7 @@ async function swapCamera(ctx: Ctx, cams: SourceRef[], match: DeviceOption) {
   const withCam: Array<{ scene: SceneRef; items: ItemDetail[] }> = [];
   for (const scene of scenes) {
     const items = (await sceneDetail(ctx, scene)).filter(
-      i => i.display === 'horizontal' && i.type === 'dshow_input',
+      i => i.display === 'horizontal' && isCamera(i),
     );
     if (items.length) withCam.push({ scene, items });
   }
@@ -2555,7 +2777,7 @@ async function swapCamera(ctx: Ctx, cams: SourceRef[], match: DeviceOption) {
     if (!target) throw new Error(`Created "${name}" but cannot find it.`);
     // Re-read: the first scene now contains the new item.
     first.items = (await sceneDetail(ctx, first.scene)).filter(
-      i => i.display === 'horizontal' && i.type === 'dshow_input',
+      i => i.display === 'horizontal' && isCamera(i),
     );
   }
 
@@ -2686,26 +2908,69 @@ async function addRole(
     }
 
     case 'game': {
-      const existing = findSource(sources, GAME_CAPTURE_NAME);
-      if (existing) await ctx.commands.addExistingSource(scene, existing.sourceId);
-      else {
-        await ctx.commands.addSource(
-          scene,
-          GAME_CAPTURE_NAME,
-          'game_capture',
-          GAME_CAPTURE_SETTINGS,
-        );
+      // "device": a capture card by name, or "this PC" for game capture even with a card connected.
+      const local = !!it.device && LOCAL_GAME.test(it.device.trim());
+      const wanted = local ? undefined : it.device;
+      // A game on another device (console, second PC) comes in through a capture card.
+      let existingCard: SourceRef | undefined;
+      let card: DeviceOption | undefined;
+      if (!local) {
+        existingCard =
+          findSource(sources, GAMEPLAY_CARD_NAME) ??
+          (await adoptManualCard(ctx, sources, wanted, warnings));
+        if (!existingCard || wanted) card = await gameplayCardDevice(ctx, wanted);
       }
-      // Wait for the placeholder (it gives the capture its size), then fill the screen.
-      const item = await waitForItem(ctx, scene, GAME_CAPTURE_NAME, true, 20);
-      await ctx.commands.stretchToScreen(scene, toItemRef(item));
+      const name = existingCard || card ? GAMEPLAY_CARD_NAME : GAME_CAPTURE_NAME;
+
+      // Point the existing card source at a different card, only when it really differs:
+      // reopening a capture device stalls OBS for a moment. Only the device changes (undoably);
+      // a card the streamer set up by hand keeps its own audio settings.
+      if (existingCard && card) {
+        const current = (await settingsOf(ctx, existingCard.sourceId)).video_device_id;
+        if (current !== card.value) {
+          await ctx.commands.setSourceSettings(existingCard.sourceId, {
+            video_device_id: card.value,
+          });
+        }
+      }
+
+      // Already in this scene (e.g. switching back, or naming the card it shows): no second copy.
+      const here = (await sceneDetail(ctx, scene)).some(
+        i => i.display === 'horizontal' && i.name === name,
+      );
+      if (!here) {
+        if (existingCard) {
+          await ctx.commands.addExistingSource(scene, existingCard.sourceId);
+        } else if (card) {
+          await ctx.commands.addSource(
+            scene,
+            GAMEPLAY_CARD_NAME,
+            'dshow_input',
+            captureCardSettings(card),
+          );
+        } else {
+          const existing = findSource(sources, GAME_CAPTURE_NAME);
+          if (existing) await ctx.commands.addExistingSource(scene, existing.sourceId);
+          else {
+            await ctx.commands.addSource(
+              scene,
+              GAME_CAPTURE_NAME,
+              'game_capture',
+              GAME_CAPTURE_SETTINGS,
+            );
+          }
+        }
+        await fillWithGameplay(ctx, scene, canvas, name, warnings);
+      }
+      // The streamer picked the gameplay source: it is shared, so every scene switches to it.
+      if (it.device) await switchGameplayEverywhere(ctx, name, canvas, warnings);
       return;
     }
 
     case 'webcam': {
       // The camera on screen now: after an NVIDIA Broadcast switch that is the NVIDIA source,
       // and the original camera must stay released (NVIDIA Broadcast is using the device).
-      let existing = (await liveCamera(ctx)) ?? sources.find(s => s.type === 'dshow_input');
+      let existing = (await liveCamera(ctx)) ?? sources.find(s => isCamera(s));
       if (existing) {
         await ctx.commands.addExistingSource(scene, existing.sourceId);
       } else {
@@ -2851,7 +3116,7 @@ async function sendToBack(ctx: Ctx, scene: SceneRef, role: 'background' | 'game'
   const bgName = `${scene.name} Background`;
   const item =
     role === 'game'
-      ? items.find(i => i.type === 'game_capture')
+      ? items.find(isGameplay)
       : items.find(i => i.name === bgName);
   if (!item) return;
   const bg = items.find(i => i.name === bgName);
@@ -2932,7 +3197,7 @@ async function fitText(ctx: Ctx, scene: SceneRef, name: string, canvas: Canvas):
 
   // 2) stay clear of the webcam (plus its frame)
   const pad = FRAME_THICKNESS + 16;
-  const cams = items.filter(i => i.type === 'dshow_input' && i.visible && i.rect.width > 0);
+  const cams = items.filter(i => isCamera(i) && i.visible && i.rect.width > 0);
   const box = () => ({ x: cx - (srcW * s) / 2, y: cy - (srcH * s) / 2, w: srcW * s, h: srcH * s });
   const hits = (b: { x: number; y: number; w: number; h: number }, c: ItemDetail) =>
     b.x < c.rect.x + c.rect.width + pad &&
@@ -3070,11 +3335,11 @@ export async function removeWebcamFrame(ctx: Ctx, scene: SceneRef): Promise<numb
 export async function afterWebcamChange(ctx: Ctx, scene: SceneRef): Promise<void> {
   ctx.resolver.invalidate();
   const items = (await sceneDetail(ctx, scene)).filter(i => i.display === 'horizontal');
-  const live = items.find(i => i.type === 'dshow_input' && i.visible);
+  const live = items.find(i => isCamera(i) && i.visible);
   if (!live) return;
 
   for (const other of items) {
-    if (other.type !== 'dshow_input' || other.sceneItemId === live.sceneItemId) continue;
+    if (!isCamera(other) || other.sceneItemId === live.sceneItemId) continue;
     const scale =
       other.sourceWidth > 0 && live.rect.width > 0
         ? live.rect.width / other.sourceWidth

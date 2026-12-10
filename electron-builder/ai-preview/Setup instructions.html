@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streamlabs AI Preview Setup</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+  /* Layout: one narrow reading column; numbered steps only where order matters. */
+  :root {
+    --bg: #f6f8f8; --surface: #ffffff; --fg: #17201f; --muted: #5a6766;
+    --line: #dde4e3; --accent: #0f8a74; --code-bg: #eaf0ef;
+    --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --body: "Inter", "Segoe UI", system-ui, sans-serif;
+    --mono: "JetBrains Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg: #111716; --surface: #182120; --fg: #e4ecea; --muted: #97a6a4;
+    --line: #2a3634; --accent: #4cc9ae; --code-bg: #1f2b29; color-scheme: dark } }
+  :root[data-theme="dark"] {
+    --bg: #111716; --surface: #182120; --fg: #e4ecea; --muted: #97a6a4;
+    --line: #2a3634; --accent: #4cc9ae; --code-bg: #1f2b29; color-scheme: dark }
+
+  body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--body); }
+  main { max-width: 680px; margin: 0 auto; padding-block: 40px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: grid; gap: 32px; }
+  h1, h2 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.2; }
+  h1 { font-size: 1.9rem; }
+  h2 { font-size: 1.15rem; margin-bottom: 10px; }
+  .lede { color: var(--muted); margin: 8px 0 0; }
+  p { margin: 0; }
+  ol, ul { margin: 0; padding-left: 1.4em; display: grid; gap: 8px; }
+  li::marker { color: var(--accent); font-weight: 600; }
+  code { font: 0.86em var(--mono); background: var(--code-bg); padding: 1px 5px; border-radius: 4px;
+    overflow-wrap: anywhere; }
+  b { font-weight: 600; }
+  .note { border-left: 3px solid var(--accent); background: var(--surface); padding: 12px 16px;
+    border-radius: 0 6px 6px 0; color: var(--fg); }
+  .sub { color: var(--muted); font-size: 0.92em; }
+  .tries { list-style: none; padding: 0; gap: 6px; }
+  .tries li { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.95em; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-top: 1px solid var(--line); }
+  th { font-weight: 600; width: 42%; }
+</style>
+
+</head><body style="margin:0">
+<main>
+  <header>
+    <h1>Streamlabs AI Preview Setup</h1>
+    <p class="lede">Lets a local AI agent (Hermes) build and style scenes, control NVIDIA Broadcast webcam effects and watch stream health in Streamlabs Desktop.</p>
+  </header>
+
+  <section>
+    <h2>You need</h2>
+    <ul>
+      <li>Hermes, set up with a local model. Recommended: Qwen 3.6 35B-A3B Q4 in Ollama (<code>qwen3.6:35b-a3b-mtp-q4_K_M</code>), with <b>Context length set to 128k</b> in Ollama's settings.</li>
+      <li>NVIDIA Broadcast, with your webcam selected.</li>
+      <li>For a game on a console or another PC: a USB capture card, plugged in (with the game's HDMI going into it) before you build scenes. Cards that need no driver work best.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Set up once</h2>
+    <ol>
+      <li>Run <b>Streamlabs Desktop AI Preview Setup.exe</b>. This test build isn't signed, so if Windows warns you, click <b>More info → Run anyway</b>, then approve the admin prompt.</li>
+      <li>Open <b>NVIDIA Broadcast</b> first, then <b>Streamlabs Desktop AI Preview</b>.</li>
+      <li>In Streamlabs, open <b>Settings → AI Agents</b>. All four checks should be green.</li>
+      <li>Click <b>Connect Hermes</b> and wait for “Done” (up to a minute). Leave “Make default profile in Hermes” off unless you want Hermes to always open on this profile.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Before each demo</h2>
+    <ol>
+      <li>Open NVIDIA Broadcast, then Streamlabs. Turn webcam effects off in Broadcast.</li>
+      <li>For a clean start, create a new, empty scene collection in Streamlabs.</li>
+      <li>In Hermes, switch to the <b>streamlabs</b> profile and start a new chat.</li>
+      <li>Send a short message like “hi” to warm up. The first reply after startup takes about a minute while the model loads.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Things to ask</h2>
+    <ul class="tries">
+      <li>Set up my stream with a starting soon, gameplay and be right back scene.</li>
+      <li>Set up a gameplay scene with my capture card and my webcam in the corner.</li>
+      <li>Give all my scenes a cozy autumn look.</li>
+      <li>Blur my webcam background.</li>
+      <li>Keep an eye on my stream health.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>If something goes wrong</h2>
+    <div class="table-wrap">
+      <table>
+        <tr><th>The agent says it can't reach Streamlabs, or does odd things</th><td>Settings → AI Agents → <b>Reconnect Hermes</b>, then start a new chat in Hermes.</td></tr>
+        <tr><th>“Agent connection is not running”</th><td>Quit Streamlabs completely and open it again.</td></tr>
+        <tr><th>Webcam effects don't work</th><td>Quit Streamlabs, make sure NVIDIA Broadcast is open, reopen Streamlabs, then Reconnect Hermes.</td></tr>
+        <tr><th>Gameplay shows the wrong device, or “Looking for a game”</th><td>Tell the agent which capture card to use, by name: “use the Live Gamer for gameplay”. The name is in Windows' Camera list.</td></tr>
+        <tr><th>The webcam opens the wrong camera</th><td>The agent uses the camera picked in Streamlabs setup (for example NVIDIA Broadcast). You can also ask: “switch my webcam to NVIDIA Broadcast”.</td></tr>
+        <tr><th>Replies are very slow</th><td>Close other apps using the GPU. Check that Hermes is on the Q4 model above, not a larger one.</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <p class="note">This preview shares scenes and settings with the regular Streamlabs Desktop, so don't run both at once. It doesn't update itself. Reconnecting restarts Hermes' background service, so resend any chat that was in progress.</p>
+</main>
+
+</body></html>

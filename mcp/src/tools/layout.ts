@@ -24,6 +24,7 @@ import {
 import { toItemRef } from './performance.js';
 import { afterWebcamChange } from './studio.js';
 import { FRAME_STRIP_RE } from '../present.js';
+import { isCamera } from '../roles.js';
 import {
   ANCHORS,
   Anchor,
@@ -60,7 +61,7 @@ async function copyToOtherScenes(
     if (scene.id === from.id) continue;
     const items = (await sceneDetail(ctx, scene)).filter(i => i.display === 'horizontal');
     const matches = items.filter(i =>
-      isCam ? i.type === 'dshow_input' : i.sourceId === src.sourceId,
+      isCam ? isCamera(i) : i.sourceId === src.sourceId,
     );
     if (!matches.length) continue;
     for (const m of matches) {
@@ -177,7 +178,7 @@ export function registerLayout(server: McpServer, ctx: Ctx): void {
         }
 
         const { onAir } = await liveContext(ctx, sceneRef.name);
-        const isCam = target.type === 'dshow_input';
+        const isCam = isCamera(target);
         // The webcam's own frame strips and hidden camera copies are not "other items".
         const others = items
           .filter(
@@ -185,7 +186,7 @@ export function registerLayout(server: McpServer, ctx: Ctx): void {
               i.visible &&
               i.name !== target.name &&
               !FRAME_STRIP_RE.test(i.name) &&
-              !(isCam && i.type === 'dshow_input'),
+              !(isCam && isCamera(i)),
           )
           .map(i => ({ name: i.name, rect: i.rect }));
 
@@ -485,14 +486,14 @@ async function describeOutcome(
   const now = after.find(i => i.name === itemName);
   if (!now) return { updated: true, item: itemName, scene: sceneRef.name };
 
-  const isCam = now.type === 'dshow_input';
+  const isCam = isCamera(now);
   const fresh = after
     .filter(
       i =>
         i.visible &&
         i.sceneItemId !== now.sceneItemId &&
         !FRAME_STRIP_RE.test(i.name) &&
-        !(isCam && i.type === 'dshow_input') &&
+        !(isCam && isCamera(i)) &&
         // a full-screen color block is the background: it is behind, not "covered"
         !(i.type === 'color_source' && isFullBleed(i.rect, canvas)),
     )
