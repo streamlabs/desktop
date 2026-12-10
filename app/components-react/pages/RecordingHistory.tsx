@@ -642,7 +642,7 @@ function ExportModal() {
           className="button button--default"
           style={{ marginTop: '10px' }}
           onClick={cancelUpload}
-          disabled={complete}
+          disabled={complete || uploadInfo.finishing}
         >
           {$t('Cancel')}
         </button>

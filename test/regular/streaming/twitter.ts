@@ -112,7 +112,10 @@ async function mockXApi(
 
 /** The X API calls the mocks have seen, oldest first, as `METHOD url` strings */
 async function xApiCalls(t: TExecutionContext) {
-  return (await fetchMockCalls(t)).filter(call => call.includes('api.x.com/2/'));
+  // fetchMockCalls focuses the worker window, so refocus main for the UI checks that follow
+  const calls = await fetchMockCalls(t);
+  await focusMain();
+  return calls.filter(call => call.includes('api.x.com/2/'));
 }
 
 /**

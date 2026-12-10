@@ -190,12 +190,13 @@ export class TwitterUploader {
       // Poll until X has finished processing the video
       let info = finalData.processing_info;
       while (info && info.state !== 'succeeded') {
+        // Throw error before the failed check so a cancel that crosses a failed status isn't shown as an error
+        if (cancelRequested) throw new Error('The upload was canceled');
         if (info.state === 'failed') {
           throw new Error(
             `X could not process the video: ${info.error?.message ?? 'unknown error'}`,
           );
         }
-        if (cancelRequested) throw new Error('The upload was canceled');
 
         await sleep((info.check_after_secs ?? 1) * 1000);
         const status = await this.callX(`${X_API}/media/upload?command=STATUS&media_id=${mediaId}`);

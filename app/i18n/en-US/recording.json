@@ -19,6 +19,7 @@
   "X only accepts MP4 and MOV videos": "X only accepts MP4 and MOV videos",
   "A poll needs 2 to 4 options": "A poll needs 2 to 4 options",
   "A poll needs a duration": "A poll needs a duration",
+  "Poll options are limited to %{max} characters each": "Poll options are limited to %{max} characters each",
   "Could not open your account settings. Try again.": "Could not open your account settings. Try again.",
   "Post to X": "Post to X",
   "Post text": "Post text",

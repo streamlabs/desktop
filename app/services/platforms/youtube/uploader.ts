@@ -182,6 +182,7 @@ export class YoutubeUploader {
       }
 
       let offset = 0;
+      let acknowledged = 0;
       let attempt = 0;
       let stalled = 0;
       let needsStatus = false;
@@ -217,9 +218,12 @@ export class YoutubeUploader {
               throw new Error('The YouTube upload stopped making progress');
             }
           }
-          // Only forward progress earns fresh retries, or repeated 5xx then 308 at the same
-          // offset would retry forever
-          if (next > offset) attempt = 0;
+          // Only progress past what YouTube already confirmed earns fresh retries. Comparing with
+          // the offset would let a rewind to 0 and a replay of the same chunks retry forever.
+          if (next > acknowledged) {
+            attempt = 0;
+            acknowledged = next;
+          }
           offset = next;
           needsStatus = false;
           onProgress({ totalBytes, uploadedBytes: offset });

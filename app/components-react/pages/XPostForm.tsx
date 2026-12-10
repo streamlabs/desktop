@@ -23,6 +23,7 @@ import { useVuex } from 'components-react/hooks';
 import { validateCodePointWeight } from 'util/weighted-length';
 
 const X_POST_MAX_LENGTH = 280;
+const X_POLL_OPTION_MAX_LENGTH = 25;
 
 /**
  * Character cap for the post text. Undefined when the account can post longer (X Premium), or when
@@ -44,6 +45,11 @@ export function validateXForm(f: IXFormState, account: IXAccountType): string | 
   const pollOptions = splitList(f.pollOptions);
   if (pollOptions.length && (pollOptions.length < 2 || pollOptions.length > 4)) {
     return $t('A poll needs 2 to 4 options');
+  }
+  if (pollOptions.some(option => option.length > X_POLL_OPTION_MAX_LENGTH)) {
+    return $t('Poll options are limited to %{max} characters each', {
+      max: X_POLL_OPTION_MAX_LENGTH,
+    });
   }
   if (pollOptions.length && !f.pollDurationMinutes) return $t('A poll needs a duration');
 }

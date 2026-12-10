@@ -36,6 +36,7 @@ export interface IUploadInfo {
   uploadedBytes?: number;
   totalBytes?: number;
   error?: string;
+  finishing?: boolean;
 }
 
 interface IRecordingModeState {
@@ -290,6 +291,7 @@ export class RecordingModeService extends PersistentStatefulService<IRecordingMo
     // so the progress bar stays full while the thumbnail uploads. This ensures that
     // a failed thumbnail doesn't make show as a failed upload.
     if (result && options.thumbnail) {
+      this.SET_UPLOAD_INFO({ finishing: true });
       await yt
         .fetchNewToken()
         .then(() => yt.uploadThumbnail(options.thumbnail, result.id))
@@ -365,6 +367,12 @@ export class RecordingModeService extends PersistentStatefulService<IRecordingMo
 
   async uploadToStorage(filename: string, platform: string) {
     this.SET_UPLOAD_INFO({ uploading: true });
+    // The modal is up while the storage is still being prepared, so remember a Cancel clicked
+    // before the handle exists and apply it as soon as it does
+    let cancelBeforeStart = false;
+    this.cancelFunction = () => {
+      cancelBeforeStart = true;
+    };
     const { cancel, complete, size } = await this.sharedStorageService.actions.return.uploadFile(
       filename,
       progress => {
@@ -392,6 +400,7 @@ export class RecordingModeService extends PersistentStatefulService<IRecordingMo
       });
       cancel();
     };
+    if (cancelBeforeStart) this.cancelFunction();
     let result;
     try {
       result = await complete;
