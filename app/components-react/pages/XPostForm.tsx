@@ -223,8 +223,8 @@ export default function XPostForm(p: {
       <h2 style={{ marginTop: '10px' }}>{$t('Video details')}</h2>
       <div style={{ fontStyle: 'italic', fontSize: 12, marginBottom: 8 }}>
         {hasLongVideos
-          ? $t('Max video length is 6 hours. Max video size is 16 GB.')
-          : $t('Max video length is 20 minutes. Max video size is 512 MB.')}
+          ? $t('Max video length is 125 minutes. Max video size is 16 GB.')
+          : $t('Max video length is 20 minutes. Max video size is 8 GB.')}
       </div>
       <TextInput {...bind.mediaTitle} label={$t('Video title')} />
       <TextInput {...bind.mediaDescription} label={$t('Video description')} />

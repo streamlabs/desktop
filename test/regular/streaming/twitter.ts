@@ -56,21 +56,24 @@ interface IMockedResponse {
 }
 
 /**
- * Mock the X API calls a recording upload makes. Every call succeeds unless overridden: a
- * non-Premium account, then initialize, append, finalize and the Post. Leaves the main window
- * focused, ready to drive the upload form.
- * @param overrides - the account lookup, the initialize or finalize call, or the processing status
- * check, to make it fail or stay pending instead
+ * Mock the X calls a recording upload makes. Every call succeeds unless overridden: the Streamlabs
+ * X info lookup the form makes first, a non-Premium account, then initialize, append, finalize and
+ * the Post. Leaves the main window focused, ready to drive the upload form.
+ * @param overrides - the info lookup, the account lookup, the initialize or finalize call, or the
+ * processing status check, to make it fail or stay pending instead
  */
 async function mockXApi(
   t: TExecutionContext,
   overrides: {
+    info?: IMockedResponse;
     account?: IMockedResponse;
     initialize?: IMockedResponse;
     finalize?: IMockedResponse;
     status?: IMockedResponse;
   } = {},
 ) {
+  const info = overrides.info ?? { status: 200, body: {} };
+  await fetchMock(t, /\/api\/v5\/slobs\/twitter\/info/, info.status, info.body);
   const account = overrides.account ?? {
     status: 200,
     body: { data: { subscription_type: 'None', verified: false } },
@@ -293,6 +296,29 @@ test('Post a recording to X', withUser('twitch', { prime: true }), async t => {
     timeoutMsg: 'Case 4b: a missing post scope showed the X API error instead of asking to remerge',
   });
   await clickVisibleButton('Close');
+
+  // Case 4c: Streamlabs reports the linked X account needs a remerge (e.g. access was revoked),
+  // so opening the form asks to remerge instead
+  await resetFetchMock(t);
+  await mockXApi(t, { info: { status: 200, body: { reauth_required: true } } });
+  await click('i.icon-x-twitter');
+  await waitForDisplayed('span=X needs more access', {
+    timeout: 10000,
+    timeoutMsg: 'Case 4c: the remerge prompt was not shown when Streamlabs asked for a remerge',
+  });
+  t.is(
+    (await selectElements('[data-name="x-post"]')).length,
+    0,
+    'Case 4c: the X post form opened although Streamlabs asked for a remerge',
+  );
+  await clickVisibleButton('Close');
+
+  // Case 4d: a failed Streamlabs info lookup doesn't block posting, so the form still opens
+  await resetFetchMock(t);
+  await mockXApi(t, { info: { status: 500, body: { message: 'mock info failure' } } });
+  await showUploadForm('x-twitter', 'x-post');
+  await clickButton('Cancel');
+  await waitForDisplayed('[data-name="x-post"]', { reverse: true });
 
   // Case 5: with every call succeeding, the upload runs through to the Post and hands off to X
   await resetFetchMock(t);

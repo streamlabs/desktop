@@ -255,6 +255,12 @@ class RecordingHistoryController {
       this.postError($t('X only accepts MP4 and MOV videos'));
       return;
     }
+    // A revoked or outdated X token makes the backend's prepopulate fail, and a remerge fixes it
+    try {
+      await this.TwitterPlatformService.actions.return.prepopulateInfo();
+    } catch {
+      return this.promptRemerge($t('X needs more access'), 'X');
+    }
     // The limits depend on it, so it must be current before the form
     const account = await this.TwitterPlatformService.actions.return.refreshAccountType();
     // A token X rejected for a missing scope can't post, so ask to remerge instead of the form
