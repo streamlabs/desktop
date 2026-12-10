@@ -16,7 +16,7 @@ import { IGoLiveSettings } from '../streaming';
 import { TOutputOrientation } from 'services/restream';
 import { IVideo } from 'obs-studio-node';
 import { TDisplayType } from 'services/settings-v2';
-import { I18nService } from 'services/i18n';
+import { $t, I18nService } from 'services/i18n';
 import { getDefined } from 'util/properties-type-guards';
 import { WindowsService } from 'services/windows';
 import { DiagnosticsService } from 'services/diagnostics';
@@ -215,13 +215,19 @@ export class KickService
   }
 
   async afterStopStream(): Promise<void> {
-    if (this.state.platformId) {
-      await this.endStream(this.state.platformId);
-    }
-
     // clear server url and stream key
     this.SET_INGEST('');
     this.SET_STREAM_KEY('');
+
+    try {
+      if (!!this.state.platformId && !this.streamingService.views.isSwitchingStream) {
+        await this.endStream(this.state.platformId);
+      }
+      this.SET_PLATFORM_ID('');
+    } catch (e: unknown) {
+      console.error('Error ending Kick stream: ', e);
+      this.postNotification($t('Error ending Kick stream'));
+    }
   }
 
   // Note, this needs to be here but should never be called, because we
