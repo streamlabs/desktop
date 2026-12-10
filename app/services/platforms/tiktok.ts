@@ -526,8 +526,11 @@ export class TikTokService
         this.SET_CHAT_URL(status.info.chatUrl);
       }
 
-      // clear any leftover server url or stream key
-      if (this.state.settings?.serverUrl || this.state.settings?.streamKey) {
+      // Clear any leftover serverUrl or streamKey only if user is not currently streaming
+      if (
+        !this.streamingService.views.isStreaming &&
+        (this.state.settings?.serverUrl || this.state.settings?.streamKey)
+      ) {
         await this.putChannelInfo({
           ...this.state.settings,
           serverUrl: '',
