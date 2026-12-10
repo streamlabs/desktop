@@ -1,6 +1,7 @@
 import {
   clickGoLive,
   prepareToGoLive,
+  stopStream,
   submit,
   waitForSettingsWindowLoaded,
 } from '../../helpers/modules/streaming';
@@ -8,29 +9,26 @@ import {
   click,
   clickButton,
   dismissAlert,
+  focusChild,
   isDisplayed,
   select,
   tooltipExists,
   waitForDisplayed,
 } from '../../helpers/modules/core';
-import {
-  skipCheckingErrorsInLog,
-  test,
-  TExecutionContext,
-  useWebdriver,
-} from '../../helpers/webdriver';
+import { test, TExecutionContext, useWebdriver } from '../../helpers/webdriver';
 import {
   addDummyAccount,
   releaseUserInPool,
   removeDummyAccount,
   withUser,
 } from '../../helpers/webdriver/user';
-import { assertFormContains, fillForm, readFields } from '../../helpers/modules/forms';
+import { assertFormContains, fillForm } from '../../helpers/modules/forms';
 import { addCustomDestination } from '../../helpers/modules/user';
 import { showSettingsWindow } from '../../helpers/modules/settings/settings';
 import { toggleDualOutputMode } from '../../helpers/modules/dual-output';
 import { sleep } from '../../helpers/sleep';
 import { getApiClient } from '../../helpers/api-client';
+import type { VideoSettingsService } from '../../../app/services/settings-v2/video';
 import { SettingsService } from '../../../app/services/settings';
 import { EScaleType } from '../../../obs-api';
 
@@ -736,5 +734,124 @@ test(
     }
 
     t.pass();
+  },
+);
+async function submitWithIncompatibleCodecAndMismatchedAspectRatio() {
+  await prepareToGoLive();
+  // prepareToGoLive's 100x100 output is not an option of the Video settings list, so it leaves the
+  // output equal to the base canvas. Halve the output height to get a real aspect ratio mismatch.
+  const video = (await getApiClient()).getResource<VideoSettingsService>('VideoSettingsService');
+  const { baseWidth, baseHeight } = video.baseResolutions.horizontal;
+  const { outputWidth, outputHeight } = video.outputResolutions.horizontal;
+  await video.applyAutoOptimizerSettings({
+    horizontal: {
+      baseWidth,
+      baseHeight,
+      outputWidth,
+      outputHeight: Math.floor(outputHeight / 2),
+    },
+  });
+  // Set through the settings API rather than the Encoder dropdown, which only lists the encoders
+  // the machine has (a CI runner has none of the HEVC/AV1 ones). The prompt reads the setting value,
+  // and obs_qsv11_hevc is one of EIncompatibleRestreamCodec.
+  const settingsService = (await getApiClient()).getResource<SettingsService>('SettingsService');
+  settingsService.setSettingValue('Output', 'Mode', 'Advanced');
+  settingsService.setSettingValue('Output', 'Encoder', 'obs_qsv11_hevc');
+
+  // Second target, so the encoder goes out to two platforms (multistream) and the codec check applies
+  await clickGoLive();
+  await waitForSettingsWindowLoaded();
+  await fillForm({ youtube: true });
+  await waitForSettingsWindowLoaded();
+  await submit();
+}
+
+/**
+ * The prompt's own Cancel button. promptAction is an antd confirm modal, which also renders a
+ * hidden built-in Cancel button (display: none) ahead of the visible one, so `button=Cancel`
+ * finds the hidden one and times out as not clickable.
+ */
+async function clickPromptCancel() {
+  await click('//button[normalize-space(.)="Cancel" and not(contains(@style,"display: none"))]');
+}
+
+/**
+ * One session walks the preflight prompts in order. The incompatible codec stays set until
+ * 'Use H.264 Codec' is clicked, so the order of the steps matters:
+ * 1. Cancel on the codec prompt: no aspect ratio prompt, no go live.
+ * 2. Submit again and use H.264: the aspect ratio prompt follows, and Go Live waits for it.
+ * 3. Cancel on the aspect ratio prompt: no go live, and the prompt closes.
+ * 4. Submit again: the codec is compatible now, so the aspect ratio prompt shows alone. Continue
+ *    goes live.
+ */
+test(
+  'Go Live Preflight Modals',
+  withUser('twitch', { prime: true, multistream: true }),
+  async (t: TExecutionContext) => {
+    await submitWithIncompatibleCodecAndMismatchedAspectRatio();
+
+    // Step 1
+    await waitForDisplayed('span=Incompatible Codec Detected', { timeout: 10000 });
+    await focusChild();
+    await clickPromptCancel();
+
+    await sleep(1000);
+    await focusChild();
+    t.false(
+      await isDisplayed('span=Mismatched Aspect Ratio'),
+      'Cancelling the codec prompt must not show the aspect ratio prompt',
+    );
+    t.false(
+      await isDisplayed("h1=You're live!"),
+      'Cancelling the codec prompt must not start Go Live',
+    );
+
+    // Step 2
+    await submit();
+    await waitForDisplayed('span=Incompatible Codec Detected', { timeout: 10000 });
+    await focusChild();
+    t.false(
+      await isDisplayed('span=Mismatched Aspect Ratio'),
+      'The aspect ratio prompt must not be shown before the codec prompt is answered',
+    );
+    await clickButton('Use H.264 Codec');
+
+    await waitForDisplayed('span=Mismatched Aspect Ratio', { timeout: 10000 });
+    await focusChild();
+    t.false(
+      await isDisplayed("h1=You're live!"),
+      'Go Live must not start before the aspect ratio prompt is confirmed',
+    );
+
+    // Step 3
+    await clickPromptCancel();
+    await sleep(1000);
+    await focusChild();
+    t.false(
+      await isDisplayed("h1=You're live!"),
+      'Cancelling the aspect ratio prompt must not start Go Live',
+    );
+    t.false(
+      await isDisplayed('span=Mismatched Aspect Ratio'),
+      'The aspect ratio prompt must close after Cancel',
+    );
+
+    // Step 4
+    await submit();
+    await waitForDisplayed('span=Mismatched Aspect Ratio', { timeout: 10000 });
+    await focusChild();
+    t.false(
+      await isDisplayed('span=Incompatible Codec Detected'),
+      'The codec prompt must not show again after Use H.264 Codec',
+    );
+    await clickButton('Continue');
+
+    // As in submit(): a fresh account is offered Auto Optimizer once the preflight prompts pass
+    if (await isDisplayed('[data-testid="auto-optimizer-flow"]', { timeout: 10000 })) {
+      await clickButton('Skip');
+    }
+
+    await waitForDisplayed("h1=You're live!", { timeout: 60000, interval: 50 });
+    await stopStream();
   },
 );
