@@ -1,6 +1,7 @@
 {
   "Share Your Stream": "스트리밍 공유",
   "X (Twitter) Chat Type": "X (Twitter) 채팅 유형",
+  "X (Twitter) Category": "X (Twitter) Category",
   "Disabled": "비활성화됨",
   "Chat will be disabled": "채팅이 비활성화됩니다",
   "Everyone": "모두",
@@ -11,8 +12,7 @@
   "Only accounts you follow will be able to chat": "내가 팔로우하는 계정만 채팅할 수 있습니다",
   "Subscriber Only": "구독자만",
   "Only viewers that subscribe to you will be able to chat": "나를 구독하는 시청자만 채팅할 수 있습니다",
-  "You need X premium account to go live on X.": "X에서 라이브를 시작하려면 X 프리미엄 계정이 필요합니다.",
-  "You need X premium account to go live on X. Click to learn more": "X에서 라이브를 시작하려면 X 프리미엄 계정이 필요합니다. 자세히 알아보려면 클릭하십시오.",
+  "Your X account isn't eligible to go live. X requires X Premium or more than 1,000 followers, and the account can't be protected.": "Your X account isn't eligible to go live. X requires X Premium or more than 1,000 followers, and the account can't be protected.",
   "Scheduled Broadcast": "Scheduled Broadcast",
   "Don't use a scheduled broadcast": "Don't use a scheduled broadcast",
   "Duration": "Duration",
@@ -22,5 +22,8 @@
   "Publish when I start streaming": "Publish when I start streaming",
   "When off, X publishes the broadcast at the scheduled time instead of waiting for you to go live": "When off, X publishes the broadcast at the scheduled time instead of waiting for you to go live",
   "Scheduling streams to X is a new feature and may not always work as expected": "Scheduling streams to X is a new feature and may not always work as expected",
-  "Error ending X stream": "Error ending X stream"
+  "Error ending X stream": "Error ending X stream",
+  "Failed to update X account. Please unlink and reconnect your X account.": "Failed to update X account. Please unlink and reconnect your X account.",
+  "unlink and re-merge X account, then restart Desktop": "unlink and re-merge X account, then restart Desktop",
+  "Enter post": "Enter post"
 }
