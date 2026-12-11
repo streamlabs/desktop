@@ -17,6 +17,8 @@ import { TDisplayType } from 'services/settings-v2';
 import { ENotificationType } from '../notifications';
 import { JsonrpcService } from '../api/jsonrpc';
 import * as remote from '@electron/remote';
+import { IXAccountType, NO_X_ACCOUNT_TYPE, TwitterUploader } from './twitter/uploader';
+import { lazyModule } from 'util/lazy-module';
 import { $t } from 'services/i18n';
 
 interface ITwitterServiceState extends IPlatformState {
@@ -25,6 +27,8 @@ interface ITwitterServiceState extends IPlatformState {
   ingest: string;
   gameName: string;
   categories: ITwitterCategory[];
+  /** Set by refreshAccountType, which the X post form calls when it opens */
+  accountType: IXAccountType;
 }
 
 export enum ETwitterChatType {
@@ -146,6 +150,7 @@ export class TwitterPlatformService
     ingest: '',
     gameName: '',
     categories: [],
+    accountType: NO_X_ACCOUNT_TYPE,
   };
 
   readonly capabilities = new Set<TPlatformCapability>([
@@ -168,6 +173,7 @@ export class TwitterPlatformService
   readonly gameImageSize = { width: 30, height: 40 };
 
   @Inject() private jsonrpcService: JsonrpcService;
+  @lazyModule(TwitterUploader) uploader: TwitterUploader;
 
   authWindowOptions: Electron.BrowserWindowConstructorOptions = {
     width: 600,
@@ -304,6 +310,13 @@ export class TwitterPlatformService
       if (!details) details = 'connection failed';
       throwStreamError('PLATFORM_REQUEST_FAILED', { ...error, platform: 'twitter' }, details);
     }
+  }
+
+  /** Looks up whether the account has X Premium, is verified, or lacks a scope */
+  async refreshAccountType() {
+    const accountType = await this.uploader.fetchAccountType();
+    this.SET_ACCOUNT_TYPE(accountType);
+    return accountType;
   }
 
   async startStream(opts: ITwitterStartStreamOptions) {
@@ -541,8 +554,15 @@ export class TwitterPlatformService
     this.UPDATE_STREAM_SETTINGS({ ...settings, gameName: this.state.settings.gameName });
   }
 
-  getHeaders() {
-    return {};
+  getHeaders(req: IPlatformRequest, useToken: boolean | string = false) {
+    const token =
+      typeof useToken === 'string'
+        ? useToken
+        : useToken && this.userService.state.auth?.platforms?.twitter?.token;
+    return {
+      ...(typeof req.body === 'string' ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
   }
 
   get multichatEnabled(): boolean {
@@ -559,6 +579,10 @@ export class TwitterPlatformService
     const username = this.userService.state.auth?.platforms?.twitter?.username;
     if (!username) return '';
     return `${this.domain}/${username}/chat`;
+  }
+
+  getPostUrl(id: string) {
+    return `${this.domain}/i/status/${id}`;
   }
 
   @mutation()
@@ -580,6 +604,11 @@ export class TwitterPlatformService
   SET_GAME_NAME(gameName: string) {
     this.state.gameName = gameName;
     this.state.settings = { ...this.state.settings, gameName };
+  }
+
+  @mutation()
+  SET_ACCOUNT_TYPE(accountType: IXAccountType) {
+    this.state.accountType = accountType;
   }
 
   openStreamIneligibleHelp() {

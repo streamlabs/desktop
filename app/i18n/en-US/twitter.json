@@ -24,5 +24,6 @@
   "Scheduling streams to X is a new feature and may not always work as expected": "Scheduling streams to X is a new feature and may not always work as expected",
   "Error ending X stream": "Error ending X stream",
   "Failed to update X account. Please unlink and reconnect your X account.": "Failed to update X account. Please unlink and reconnect your X account.",
-  "unlink and re-merge X account, then restart Desktop": "unlink and re-merge X account, then restart Desktop"
+  "unlink and re-merge X account, then restart Desktop": "unlink and re-merge X account, then restart Desktop",
+  "Enter post": "Enter post"
 }
