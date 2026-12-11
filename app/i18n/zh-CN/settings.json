@@ -296,6 +296,11 @@
   "%{videoCodec} codec is not supported for Dual Output. Would you like to proceed with the H.264 codec or select another codec?": "%{videoCodec} 编解码器不支持双路输出。您想继续使用 H.264 编解码器，还是选择其他编解码器？",
   "%{videoCodec} codec is not supported by %{platformName}. Would you like to proceed with the H.264 codec or select another codec?": "%{videoCodec} codec is not supported by %{platformName}. Would you like to proceed with the H.264 codec or select another codec?",
   "%{videoCodec} codec is not supported by %{platformName}. Please select another codec.": "%{videoCodec} codec is not supported by %{platformName}. Please select another codec.",
+  "Mismatched Aspect Ratio": "Mismatched Aspect Ratio",
+  "Update Resolution": "Update Resolution",
+  "Your base (canvas) resolution and output (scaled) resolution have different aspect ratios, which will cause your recording and stream to appear stretched or distorted. Would you like to continue anyway?": "Your base (canvas) resolution and output (scaled) resolution have different aspect ratios, which will cause your recording and stream to appear stretched or distorted. Would you like to continue anyway?",
+  "Your horizontal base (canvas) resolution and output (scaled) resolution have different aspect ratios, which will cause your stream to appear stretched or distorted. Would you like to continue anyway?": "Your horizontal base (canvas) resolution and output (scaled) resolution have different aspect ratios, which will cause your stream to appear stretched or distorted. Would you like to continue anyway?",
+  "Your vertical base (canvas) resolution and output (scaled) resolution have different aspect ratios, which will cause your stream to appear stretched or distorted. Would you like to continue anyway?": "Your vertical base (canvas) resolution and output (scaled) resolution have different aspect ratios, which will cause your stream to appear stretched or distorted. Would you like to continue anyway?",
   "Your stream encoder has been reset to Software (x264). This can be caused by out of date graphics drivers. Please update your graphics drivers to continue using hardware encoding.": "您的流编码器已重置为软件 (x264)。这可能是由显卡驱动程序过时引起的。请更新您的显卡驱动程序以继续使用硬件编码。",
   "Your stream encoder has been reset to Software (x264). This can be caused by an invalid encoder setting.": "您的流编码器已重置为软件 (x264)。这可能是由无效的编码器设置引起的。",
   "Live Settings": "Live Settings",
@@ -339,5 +344,6 @@
   "Unload": "Unload",
   "Invalid Scene Collection": "Invalid Scene Collection",
   "Successfully converted scene collection.": "Successfully converted scene collection.",
-  "Output Scene": "Output Scene"
+  "Output Scene": "Output Scene",
+  "Your base (canvas) resolution and output (scaled) resolution have different aspect ratios.": "Your base (canvas) resolution and output (scaled) resolution have different aspect ratios."
 }
