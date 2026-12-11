@@ -17,6 +17,7 @@ import { IVideo } from 'obs-studio-node';
 import { TOutputOrientation } from 'services/restream';
 import { throwStreamError } from 'services/streaming/stream-error';
 import { capitalize } from 'lodash';
+import { $t } from 'services/i18n';
 
 export interface IPatreonStartStreamOptions {
   title: string;
@@ -195,11 +196,20 @@ export class PatreonService
   }
 
   async afterStopStream(): Promise<void> {
-    await this.endStream(this.state.broadcastId);
-    this.SET_BROADCAST_ID('');
+    const id = this.state.broadcastId;
+
+    try {
+      if (!!this.state.broadcastId && !this.streamingService.views.isSwitchingStream) {
+        await this.endStream(id);
+      }
+      this.SET_BROADCAST_ID('');
+    } catch (e: unknown) {
+      console.error('Error ending Patreon stream: ', e);
+      this.postNotification($t('Error ending Patreon stream'));
+    }
   }
 
-  // TODO: Confirm after mobile implementation
+  // TODO: Patreon is not compatible with stream shift
   async setupStreamShiftStream(goLiveSettings: IGoLiveSettings): Promise<void> {
     const settings = goLiveSettings.streamShiftSettings;
 
