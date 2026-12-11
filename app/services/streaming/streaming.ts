@@ -935,7 +935,6 @@ export class StreamingService
       // don't update settings for twitch in unattendedMode
       await this.runCheck(platform, () => service.beforeGoLive(settingsForPlatform, display));
     } catch (e: unknown) {
-      console.error('Error setting platform settings', e);
       const errorType = this.handleSetupPlatformError(e, platform);
 
       // if TikTok is the only platform going live and the user is banned, prevent the stream from attempting to start
@@ -975,7 +974,6 @@ export class StreamingService
   }
 
   handleSetupPlatformError(e: unknown, platform: TPlatform): TStreamErrorType {
-    console.error(`Error running beforeGoLive for platform ${platform}\n`, e);
     let type = 'SETTINGS_UPDATE_FAILED' as TStreamErrorType;
 
     // cast all PLATFORM_REQUEST_FAILED errors to SETTINGS_UPDATE_FAILED

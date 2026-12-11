@@ -29,13 +29,12 @@ import {
   waitForDisplayed,
 } from '../../helpers/modules/core';
 import * as moment from 'moment';
-import type { UserService } from '../../../app/services/user';
-import { getApiClient } from '../../helpers/api-client';
 import { assertFormContains, fillForm, readFields, useForm } from '../../helpers/modules/forms';
 import { ListInputController } from '../../helpers/modules/forms/list';
 import { logOut, releaseUserInPool } from '../../helpers/webdriver/user';
 import { goLiveWithDualOutput, toggleDualOutputMode } from '../../helpers/modules/dual-output';
 import { showSettingsWindow } from '../../helpers/modules/settings/settings';
+import { showUploadForm, recordClip } from '../../helpers/modules/recording';
 
 // not a react hook
 // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -310,3 +309,24 @@ test('Youtube streaming is disabled', async t => {
   //   'The streaming-disabled message should be visible for a merged account',
   // );
 });
+
+test(
+  'Upload a recording to YouTube',
+  withYouTubeRateLimitWarning(async t => {
+    await logInYouTubeEnabledAccount(t);
+    await recordClip();
+
+    // Cancel closes the form without uploading
+    await showUploadForm('youtube', 'youtube-upload');
+    await clickButton('Cancel');
+    await waitForDisplayed('[data-name="youtube-upload"]', { reverse: true });
+
+    // Upload a private video, then wait for the popup to hand off to YouTube
+    await showUploadForm('youtube', 'youtube-upload');
+    const form = useForm('youtube-upload');
+    await form.fillForm({ title: 'Streamlabs e2e upload test' });
+    await clickButton('Upload');
+    await waitForDisplayed('p=Opening in YouTube', { timeout: 120000 });
+    t.pass();
+  }),
+);

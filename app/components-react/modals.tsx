@@ -133,17 +133,18 @@ export function promptAction(p: {
   btnType?: 'default' | 'primary';
   cancelBtnPosition?: 'left' | 'right' | 'none';
   cancelBtnText?: string;
-  fn?(): void | ((props: any) => unknown | void);
-  cancelFn?(): void | ((props?: any) => unknown | void);
+  fn?(): void | ((props: any) => unknown | void) | Promise<void>;
+  cancelFn?(): void | ((props?: any) => unknown | void) | Promise<unknown> | Promise<void>;
   icon?: React.ReactNode;
   secondaryActionText?: string;
   secondaryActionFn?: () => unknown;
   maskClosable?: boolean;
+  type?: 'info' | 'success' | 'error' | 'warn' | 'warning' | 'confirm';
 }) {
   return alertAsync({
     bodyStyle: { padding: '24px' },
     className: styles.actionModal,
-    type: 'confirm',
+    type: p.type ?? 'confirm',
     title: p.title,
     content: p.message,
     icon: p.icon ? <span className={styles.actionModalIcon}>{p.icon}</span> : undefined,

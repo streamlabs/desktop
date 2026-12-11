@@ -1,6 +1,7 @@
 import { InheritMutations, Inject, mutation, Service } from '../core';
 import { BasePlatformService } from './base-platform';
 import {
+  IGame,
   IPlatformRequest,
   IPlatformService,
   IPlatformState,
@@ -8,7 +9,7 @@ import {
   TMultichatFeature,
 } from './index';
 import { authorizedHeaders, jfetch } from '../../util/requests';
-import { throwStreamError } from '../streaming/stream-error';
+import { createStreamError, throwStreamError } from '../streaming/stream-error';
 import { platformAuthorizedRequest } from './utils';
 import { IGoLiveSettings } from '../streaming';
 import Utils from '../utils';
@@ -16,12 +17,18 @@ import { TDisplayType } from 'services/settings-v2';
 import { ENotificationType } from '../notifications';
 import { JsonrpcService } from '../api/jsonrpc';
 import * as remote from '@electron/remote';
+import { IXAccountType, NO_X_ACCOUNT_TYPE, TwitterUploader } from './twitter/uploader';
+import { lazyModule } from 'util/lazy-module';
 import { $t } from 'services/i18n';
 
 interface ITwitterServiceState extends IPlatformState {
   settings: ITwitterStartStreamOptions;
   broadcastId: string;
   ingest: string;
+  gameName: string;
+  categories: ITwitterCategory[];
+  /** Set by refreshAccountType, which the X post form calls when it opens */
+  accountType: IXAccountType;
 }
 
 export enum ETwitterChatType {
@@ -35,6 +42,8 @@ export enum ETwitterChatType {
 export interface ITwitterStartStreamOptions {
   title: string;
   chatType: ETwitterChatType;
+  game?: string; // category id, use `game` and `gameName` for consistency with other platforms
+  gameName?: string;
   /**
    * A scheduled broadcast to go live on. Empty means "no scheduled broadcast",
    * in which case X creates an ad-hoc one.
@@ -81,6 +90,18 @@ export interface ITwitterScheduledBroadcast {
   manual_publish?: boolean;
 }
 
+export interface ITwitterCategory {
+  id: string;
+  name: string;
+}
+
+/** GET twitter/info */
+interface ITwitterInfoResponse {
+  categories?: { id: string | number; name: string }[];
+  /** Core sets this when the linked X account has to be re-merged, e.g. for a new scope */
+  reauth_required?: boolean;
+}
+
 /** Most X endpoints on core wrap their payload in this. stream/start does not. */
 interface ITwitterCoreResponse<TData> {
   success: boolean;
@@ -124,14 +145,18 @@ export class TwitterPlatformService
   implements IPlatformService {
   static initialState: ITwitterServiceState = {
     ...BasePlatformService.initialState,
-    settings: { title: '', chatType: ETwitterChatType.Everyone },
+    settings: { title: '', chatType: ETwitterChatType.Everyone, game: '', gameName: '' },
     broadcastId: '',
     ingest: '',
+    gameName: '',
+    categories: [],
+    accountType: NO_X_ACCOUNT_TYPE,
   };
 
   readonly capabilities = new Set<TPlatformCapability>([
     'title',
     'description',
+    'game',
     'viewerCount',
     'chat',
     'stream-schedule',
@@ -148,6 +173,7 @@ export class TwitterPlatformService
   readonly gameImageSize = { width: 30, height: 40 };
 
   @Inject() private jsonrpcService: JsonrpcService;
+  @lazyModule(TwitterUploader) uploader: TwitterUploader;
 
   authWindowOptions: Electron.BrowserWindowConstructorOptions = {
     width: 600,
@@ -222,17 +248,24 @@ export class TwitterPlatformService
 
       this.setPlatformContext('twitter');
     } catch (e: unknown) {
-      // We don't have error codes
-      if ((e as any)?.result?.message === 'You need X premium account to go live.') {
+      const result = (e as any)?.result;
+      if (result?.data?.reason === 'not_eligible') {
+        const error = createStreamError('X_PREMIUM_ACCOUNT_REQUIRED', {
+          ...(e as any),
+          platform: 'twitter',
+          reason: 'not_eligible',
+        });
+        if (result.message) error.message = result.message;
+
         this.notificationsService.push({
           type: ENotificationType.WARNING,
-          message: $t('You need X premium account to go live on X. Click to learn more'),
+          message: error.message,
           action: this.jsonrpcService.createRequest(
             Service.getResourceId(this),
             'openStreamIneligibleHelp',
           ),
         });
-        throwStreamError('X_PREMIUM_ACCOUNT_REQUIRED', { ...(e as any), platform: 'twitter' });
+        throw error;
       }
       throw e;
     }
@@ -279,6 +312,13 @@ export class TwitterPlatformService
     }
   }
 
+  /** Looks up whether the account has X Premium, is verified, or lacks a scope */
+  async refreshAccountType() {
+    const accountType = await this.uploader.fetchAccountType();
+    this.SET_ACCOUNT_TYPE(accountType);
+    return accountType;
+  }
+
   async startStream(opts: ITwitterStartStreamOptions) {
     const host = this.hostsService.streamlabs;
     const url = `https://${host}/api/v5/slobs/twitter/stream/start`;
@@ -289,6 +329,7 @@ export class TwitterPlatformService
     // Binds this stream to an existing scheduled broadcast. Core then polls X for
     // our ingest and publishes the broadcast once it arrives; nothing else to call.
     if (opts.broadcastId) body.append('broadcast_id', opts.broadcastId);
+    if (opts.game) body.append('category', opts.game);
     const request = new Request(url, { headers, method: 'POST', body });
 
     // Note: unlike the /scheduled endpoints, this response is not wrapped in the
@@ -398,6 +439,14 @@ export class TwitterPlatformService
     return jfetch<{}>(request);
   }
 
+  /**
+   * Fetch the current viewer count for the live stream
+   * @remarks - The viewer count for X is the total number of viewers that
+   * ever watched, not the number of viewers currently watching. This means
+   * that if a viewer leaves they will still be counted, and if a viewer leaves
+   * and comes back they will be counted again.
+   * @returns - number of viewers
+   */
   async fetchViewerCount(): Promise<number> {
     if (!this.state.broadcastId) return 0;
 
@@ -415,17 +464,105 @@ export class TwitterPlatformService
    * prepopulate channel info and save it to the store
    */
   async prepopulateInfo(): Promise<void> {
-    // We don't prepopulate anything for Twitter
+    const host = this.hostsService.streamlabs;
+    const url = `https://${host}/api/v5/slobs/twitter/info`;
+    const headers = authorizedHeaders(this.userService.apiToken!);
+
+    // Going live on X never depended on this call, so only a re-merge request blocks it
+    const info: ITwitterInfoResponse | undefined = await jfetch<ITwitterInfoResponse>(
+      new Request(url, { headers }),
+    ).catch(e => {
+      console.warn('Error fetching X info: ', e);
+      return undefined;
+    });
+
+    if (info?.reauth_required) {
+      throwStreamError('X_SCOPE_OUTDATED', { platform: 'twitter' });
+    }
+
+    // The default list shown while the category field is empty. Searching fetches the rest.
+    if (!this.state.categories.length && info?.categories) {
+      this.SET_CATEGORIES(info.categories.map(c => ({ id: String(c.id), name: c.name })));
+    }
 
     this.SET_PREPOPULATED(true);
   }
 
-  async putChannelInfo(settings: ITwitterStartStreamOptions): Promise<void> {
-    // TODO: This is not currently possible to do on Twitter
+  /**
+   * Search X's categories. An empty search returns the default list fetched in
+   * `prepopulateInfo`, with the selected category first so its name still renders
+   * when it came from an earlier search.
+   */
+  async searchGames(searchString: string): Promise<IGame[]> {
+    if (!searchString) {
+      const { game, gameName } = this.state.settings;
+      const defaults = this.state.categories.filter(c => c.id !== game);
+      return game ? [{ id: game, name: gameName || game }, ...defaults] : defaults;
+    }
+
+    const host = this.hostsService.streamlabs;
+    const params = new URLSearchParams({ category: searchString });
+    const url = `https://${host}/api/v5/slobs/twitter/info?${params.toString()}`;
+    const headers = authorizedHeaders(this.userService.apiToken!);
+
+    return jfetch<ITwitterInfoResponse>(new Request(url, { headers }))
+      .then(res => (res?.categories ?? []).map(c => ({ id: String(c.id), name: c.name })))
+      .catch((e: unknown) => {
+        console.error('Error searching X categories: ', e);
+        return [] as IGame[];
+      });
   }
 
-  getHeaders() {
-    return {};
+  async fetchGame(id: string): Promise<IGame> {
+    const defaultGame: IGame = { id: '', name: '', image: '' };
+    return this.state.categories.find(c => c.id === id) ?? defaultGame;
+  }
+
+  setGameInfo({ gameId, gameName }: { gameId: string; gameName: string }) {
+    this.UPDATE_STREAM_SETTINGS({ game: gameId, gameName });
+    this.SET_GAME_NAME(gameName);
+  }
+
+  /**
+   * Edit the live broadcast. X answers 422 when we aren't live.
+   *
+   * `category` is always sent, like Kick's. An empty one clears the category on X, which
+   * is what the form shows: the selected `game` persists in the settings after going live.
+   */
+  async putChannelInfo(settings: ITwitterStartStreamOptions): Promise<void> {
+    const host = this.hostsService.streamlabs;
+    const url = `https://${host}/api/v5/slobs/twitter/info`;
+    const headers = authorizedHeaders(this.userService.apiToken!);
+    headers.append('Content-Type', 'application/json');
+
+    const body = {
+      title: settings.title,
+      chat_option: settings.chatType,
+      category: settings.game ?? '',
+    };
+
+    try {
+      await jfetch(new Request(url, { headers, method: 'PUT', body: JSON.stringify(body) }));
+    } catch (e: unknown) {
+      throwStreamError(
+        'PLATFORM_REQUEST_FAILED',
+        { ...(e as any), platform: 'twitter' },
+        extractTwitterErrorMessage(e),
+      );
+    }
+
+    this.UPDATE_STREAM_SETTINGS({ ...settings, gameName: this.state.settings.gameName });
+  }
+
+  getHeaders(req: IPlatformRequest, useToken: boolean | string = false) {
+    const token =
+      typeof useToken === 'string'
+        ? useToken
+        : useToken && this.userService.state.auth?.platforms?.twitter?.token;
+    return {
+      ...(typeof req.body === 'string' ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
   }
 
   get multichatEnabled(): boolean {
@@ -444,6 +581,10 @@ export class TwitterPlatformService
     return `${this.domain}/${username}/chat`;
   }
 
+  getPostUrl(id: string) {
+    return `${this.domain}/i/status/${id}`;
+  }
+
   @mutation()
   SET_BROADCAST_ID(id: string) {
     this.state.broadcastId = id;
@@ -452,6 +593,22 @@ export class TwitterPlatformService
   @mutation()
   SET_INGEST(ingest: string) {
     this.state.ingest = ingest;
+  }
+
+  @mutation()
+  SET_CATEGORIES(categories: ITwitterCategory[]) {
+    this.state.categories = categories;
+  }
+
+  @mutation()
+  SET_GAME_NAME(gameName: string) {
+    this.state.gameName = gameName;
+    this.state.settings = { ...this.state.settings, gameName };
+  }
+
+  @mutation()
+  SET_ACCOUNT_TYPE(accountType: IXAccountType) {
+    this.state.accountType = accountType;
   }
 
   openStreamIneligibleHelp() {

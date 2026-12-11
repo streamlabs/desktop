@@ -16,6 +16,7 @@ import {
 import InputWrapper from '../../../shared/inputs/InputWrapper';
 import Form from '../../../shared/inputs/Form';
 import { CommonPlatformFields } from '../CommonPlatformFields';
+import GameSelector from '../GameSelector';
 import { $t } from 'services/i18n';
 import { CustomFieldsCheckbox } from '../CustomFieldsCheckbox';
 import { inject, injectQuery, useModule } from 'slap';
@@ -159,6 +160,7 @@ export const TwitterEditStreamInfo = InputComponent((p: IPlatformComponentParams
             renderScheduleFields()
           ) : (
             <div key="twitter-required">
+              <GameSelector key="category" platform="twitter" {...bind.game} layout={p.layout} />
               <ListInput
                 {...bind.chatType}
                 label={$t('X (Twitter) Chat Type')}
