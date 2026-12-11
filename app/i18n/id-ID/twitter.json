@@ -1,6 +1,7 @@
 {
   "Share Your Stream": "Bagikan Streaming Anda",
   "X (Twitter) Chat Type": "Jenis Obrolan X (Twitter)",
+  "X (Twitter) Category": "X (Twitter) Category",
   "Disabled": "Dinonaktifkan",
   "Chat will be disabled": "Obrolan akan dinonaktifkan",
   "Everyone": "Semua orang",
@@ -11,8 +12,7 @@
   "Only accounts you follow will be able to chat": "Hanya akun yang Anda ikuti yang dapat mengobrol",
   "Subscriber Only": "Hanya untuk Pelanggan",
   "Only viewers that subscribe to you will be able to chat": "Hanya pemirsa yang berlangganan kepada Anda yang dapat mengobrol",
-  "You need X premium account to go live on X.": "Anda memerlukan akun premium X untuk menyiarkan langsung di X.",
-  "You need X premium account to go live on X. Click to learn more": "Anda memerlukan akun premium X untuk menyiarkan langsung di X. Klik untuk mempelajari lebih lanjut",
+  "Your X account isn't eligible to go live. X requires X Premium or more than 1,000 followers, and the account can't be protected.": "Your X account isn't eligible to go live. X requires X Premium or more than 1,000 followers, and the account can't be protected.",
   "Scheduled Broadcast": "Scheduled Broadcast",
   "Don't use a scheduled broadcast": "Don't use a scheduled broadcast",
   "Duration": "Duration",
@@ -22,5 +22,8 @@
   "Publish when I start streaming": "Publish when I start streaming",
   "When off, X publishes the broadcast at the scheduled time instead of waiting for you to go live": "When off, X publishes the broadcast at the scheduled time instead of waiting for you to go live",
   "Scheduling streams to X is a new feature and may not always work as expected": "Scheduling streams to X is a new feature and may not always work as expected",
-  "Error ending X stream": "Error ending X stream"
+  "Error ending X stream": "Error ending X stream",
+  "Failed to update X account. Please unlink and reconnect your X account.": "Failed to update X account. Please unlink and reconnect your X account.",
+  "unlink and re-merge X account, then restart Desktop": "unlink and re-merge X account, then restart Desktop",
+  "Enter post": "Enter post"
 }
