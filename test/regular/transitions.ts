@@ -8,6 +8,7 @@ import { getApiClient } from '../helpers/api-client';
 import { ScenesService } from 'services/api/external-api/scenes/scenes';
 import { TransitionsService } from 'services/api/external-api/transitions/transitions';
 import { executeWithLogging } from '../helpers/webdriver/runner-utils';
+import { sleep } from '../helpers/sleep';
 
 // Pass restartAppAfterEachTest to true to restart the app after each test.
 // This will trigger a shutdown of the transition/video service and will confirm
@@ -107,6 +108,8 @@ test('Changing connections', async t => {
   await executeWithLogging('click Add Connection', async () =>
     (await app.client.$('button=Add Connection')).click(),
   );
+  // Wait for the connection modal's appear animation to play
+  await sleep(500);
   await executeWithLogging('fillForm connection', () =>
     fillForm({
       fromSceneId: connectionBegin,
