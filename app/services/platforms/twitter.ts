@@ -17,6 +17,7 @@ import { TDisplayType } from 'services/settings-v2';
 import { ENotificationType } from '../notifications';
 import { JsonrpcService } from '../api/jsonrpc';
 import * as remote from '@electron/remote';
+import { $t } from 'services/i18n';
 
 interface ITwitterServiceState extends IPlatformState {
   settings: ITwitterStartStreamOptions;
