@@ -12,5 +12,6 @@
   "After 2FA, the stream key has been generated and will be available for Streamlabs Desktop for that channel. You should now be able to go live on Kick.": "2FA가 완료되면 스트리밍 키가 생성되어 해당 채널의 Streamlabs Desktop에서 사용할 수 있습니다. 이제 Kick에서 라이브를 할 수 있습니다.",
   "Stream Shift Error: Kick is not live": "Stream Shift 오류: Kick이 라이브 상태가 아님",
   "Failed to start stream on Kick.": "Failed to start stream on Kick.",
-  "Permissions to generate stream key for Kick are missing. In order to go live on Kick, you must first generate a stream key on Kick to be available for Streamlabs Desktop. Please follow these steps:": "Permissions to generate stream key for Kick are missing. In order to go live on Kick, you must first generate a stream key on Kick to be available for Streamlabs Desktop. Please follow these steps:"
+  "Permissions to generate stream key for Kick are missing. In order to go live on Kick, you must first generate a stream key on Kick to be available for Streamlabs Desktop. Please follow these steps:": "Permissions to generate stream key for Kick are missing. In order to go live on Kick, you must first generate a stream key on Kick to be available for Streamlabs Desktop. Please follow these steps:",
+  "Error ending Kick stream": "Error ending Kick stream"
 }
