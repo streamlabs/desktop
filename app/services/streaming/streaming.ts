@@ -839,6 +839,10 @@ export class StreamingService
     } catch (e: unknown) {
       console.error('Error starting video transmission: ', e);
 
+      // The platform streams were started during setup. An output error already ended them
+      // and reset the stream info, so only end them here when it did not.
+      if (this.state.info.lifecycle !== 'empty') this.finishPlatformStreams();
+
       // A blank stream key or server url fails here as a bare `UNKNOWN_ERROR`, which tells the
       // user nothing. Name the missing field instead when that is what went wrong.
       const missingSetting = this.getMissingStreamSetting();
@@ -2178,10 +2182,7 @@ export class StreamingService
       );
 
       this.windowsService.closeChildWindow();
-      this.views.enabledPlatforms.forEach(platform => {
-        const service = getPlatformService(platform);
-        if (service.afterStopStream) service.afterStopStream();
-      });
+      this.finishPlatformStreams();
 
       this.restreamService.resetStreamShift();
       // Reset enhanced broadcasting after streaming stops to prevent it from being accidentally enabled for the next stream
@@ -4610,12 +4611,29 @@ export class StreamingService
     return !('mixer' in instance);
   }
 
+  /**
+   * End the streams on the platforms and clear their local state
+   * @remark Must run before the Stream Shift state is reset, because the platforms read it
+   * synchronously.
+   */
+  private finishPlatformStreams() {
+    this.views.enabledPlatforms.forEach(platform => {
+      const service = getPlatformService(platform);
+      if (service.afterStopStream) service.afterStopStream();
+    });
+  }
+
   private async handleFactoryOutputError(
     info: EOutputSignal,
     context: TOutputContext,
     type: EOBSOutputType,
   ) {
     this.createOBSError(type, context, info.signal as EOBSOutputSignal, info.code, info.error);
+
+    // An `empty` lifecycle means the user already stopped the stream, which ended the platform streams.
+    if (type === EOBSOutputType.Streaming && this.state.info.lifecycle !== 'empty') {
+      this.finishPlatformStreams();
+    }
 
     if (this.isDisplayContext(context)) {
       await this.destroyOutputContextIfExists(context, 'replayBuffer');

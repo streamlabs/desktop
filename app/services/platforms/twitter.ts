@@ -239,9 +239,14 @@ export class TwitterPlatformService
   }
 
   async afterStopStream(): Promise<void> {
-    if (this.state.broadcastId && !this.streamingService.views.isSwitchingStream) {
-      console.log('Ending X stream', this.state.broadcastId);
-      await this.endStream(this.state.broadcastId);
+    try {
+      if (!!this.state.broadcastId && !this.streamingService.views.isSwitchingStream) {
+        await this.endStream(this.state.broadcastId);
+      }
+      this.SET_BROADCAST_ID('');
+    } catch (e: unknown) {
+      console.error('Error ending X stream: ', e);
+      this.postNotification($t('Error ending X stream'));
     }
   }
 

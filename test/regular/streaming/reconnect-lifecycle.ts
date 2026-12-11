@@ -341,6 +341,7 @@ async function runScenario(t: TExecutionContext, scenario: IScenario): Promise<I
       const fixture: any = {
         contexts,
         state: {
+          info: { lifecycle: 'live' },
           enhancedBroadcasting: enhanced,
           status: {
             horizontal: createStatus('live'),
@@ -348,6 +349,7 @@ async function runScenario(t: TExecutionContext, scenario: IScenario): Promise<I
           },
         },
         views: {
+          enabledPlatforms: [],
           isDualOutputMode: input.setup !== 'single',
           isTwitchDualStreaming: enhanced,
           isTwitchDualStreamEnabled: enhanced,

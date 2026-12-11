@@ -1535,6 +1535,7 @@ export class RestreamService extends StatefulService<IRestreamState> {
 
   async forceStreamShiftGoLive() {
     this.streamSettingsService.setGoLiveSettings({ streamShift: false });
+    // Deleting the targets ends the stream on the restream side automatically
     await this.deleteTargets();
     this.SET_STREAM_SWITCHER_STATUS('inactive');
     this.SET_STREAM_SWITCHER_STREAM_ID();
