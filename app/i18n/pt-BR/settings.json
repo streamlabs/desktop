@@ -296,6 +296,11 @@
   "%{videoCodec} codec is not supported for Dual Output. Would you like to proceed with the H.264 codec or select another codec?": "O codec %{videoCodec} não é compatível com Dual Output. Você gostaria de prosseguir com o codec H.264 ou selecionar outro codec?",
   "%{videoCodec} codec is not supported by %{platformName}. Would you like to proceed with the H.264 codec or select another codec?": "%{videoCodec} codec is not supported by %{platformName}. Would you like to proceed with the H.264 codec or select another codec?",
   "%{videoCodec} codec is not supported by %{platformName}. Please select another codec.": "%{videoCodec} codec is not supported by %{platformName}. Please select another codec.",
+  "Mismatched Aspect Ratio": "Mismatched Aspect Ratio",
+  "Update Resolution": "Update Resolution",
+  "Your base (canvas) resolution and output (scaled) resolution have different aspect ratios, which will cause your recording and stream to appear stretched or distorted. Would you like to continue anyway?": "Your base (canvas) resolution and output (scaled) resolution have different aspect ratios, which will cause your recording and stream to appear stretched or distorted. Would you like to continue anyway?",
+  "Your horizontal base (canvas) resolution and output (scaled) resolution have different aspect ratios, which will cause your stream to appear stretched or distorted. Would you like to continue anyway?": "Your horizontal base (canvas) resolution and output (scaled) resolution have different aspect ratios, which will cause your stream to appear stretched or distorted. Would you like to continue anyway?",
+  "Your vertical base (canvas) resolution and output (scaled) resolution have different aspect ratios, which will cause your stream to appear stretched or distorted. Would you like to continue anyway?": "Your vertical base (canvas) resolution and output (scaled) resolution have different aspect ratios, which will cause your stream to appear stretched or distorted. Would you like to continue anyway?",
   "Your stream encoder has been reset to Software (x264). This can be caused by out of date graphics drivers. Please update your graphics drivers to continue using hardware encoding.": "Seu codificador de transmissão foi redefinido para Software (x264). Isso pode ser causado por drivers de vídeo desatualizados. Atualize seus drivers de vídeo para continuar usando a codificação por hardware.",
   "Your stream encoder has been reset to Software (x264). This can be caused by an invalid encoder setting.": "Seu codificador de transmissão foi redefinido para Software (x264). Isso pode ser causado por uma configuração de codificador inválida.",
   "Live Settings": "Live Settings",
@@ -339,5 +344,6 @@
   "Unload": "Unload",
   "Invalid Scene Collection": "Invalid Scene Collection",
   "Successfully converted scene collection.": "Successfully converted scene collection.",
-  "Output Scene": "Output Scene"
+  "Output Scene": "Output Scene",
+  "Your base (canvas) resolution and output (scaled) resolution have different aspect ratios.": "Your base (canvas) resolution and output (scaled) resolution have different aspect ratios."
 }

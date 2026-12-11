@@ -1,6 +1,7 @@
 {
   "Share Your Stream": "分享您的直播",
   "X (Twitter) Chat Type": "X (Twitter) 聊天类型",
+  "X (Twitter) Category": "X (Twitter) Category",
   "Disabled": "已禁用",
   "Chat will be disabled": "聊天功能将被禁用",
   "Everyone": "每个人",
@@ -11,8 +12,7 @@
   "Only accounts you follow will be able to chat": "只有您关注的帐户才能聊天",
   "Subscriber Only": "仅订阅者",
   "Only viewers that subscribe to you will be able to chat": "只有订阅的观众才能聊天",
-  "You need X premium account to go live on X.": "您需要 X 高级帐户才能在 X 上线。",
-  "You need X premium account to go live on X. Click to learn more": "您需要 X 高级帐户才能在 X 上线。点击了解更多",
+  "Your X account isn't eligible to go live. X requires X Premium or more than 1,000 followers, and the account can't be protected.": "Your X account isn't eligible to go live. X requires X Premium or more than 1,000 followers, and the account can't be protected.",
   "Scheduled Broadcast": "Scheduled Broadcast",
   "Don't use a scheduled broadcast": "Don't use a scheduled broadcast",
   "Duration": "Duration",
@@ -21,5 +21,9 @@
   "%{hours} hr %{minutes} min": "%{hours} hr %{minutes} min",
   "Publish when I start streaming": "Publish when I start streaming",
   "When off, X publishes the broadcast at the scheduled time instead of waiting for you to go live": "When off, X publishes the broadcast at the scheduled time instead of waiting for you to go live",
-  "Scheduling streams to X is a new feature and may not always work as expected": "Scheduling streams to X is a new feature and may not always work as expected"
+  "Scheduling streams to X is a new feature and may not always work as expected": "Scheduling streams to X is a new feature and may not always work as expected",
+  "Error ending X stream": "Error ending X stream",
+  "Failed to update X account. Please unlink and reconnect your X account.": "Failed to update X account. Please unlink and reconnect your X account.",
+  "unlink and re-merge X account, then restart Desktop": "unlink and re-merge X account, then restart Desktop",
+  "Enter post": "Enter post"
 }
