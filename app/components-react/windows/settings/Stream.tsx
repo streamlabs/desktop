@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { $t } from '../../../services/i18n';
 import { ICustomStreamDestination } from '../../../services/settings/streaming';
-import { EStreamingState } from '../../../services/streaming';
 import { EPlatformCallResult, getPlatformService, TPlatform } from '../../../services/platforms';
 import cloneDeep from 'lodash/cloneDeep';
 import namingHelpers from '../../../util/NamingHelpers';
@@ -21,7 +20,7 @@ import { InstagramEditStreamInfo } from '../go-live/platforms/InstagramEditStrea
 import { IInstagramStartStreamOptions } from 'services/platforms/instagram';
 import { metadata } from 'components-react/shared/inputs/metadata';
 import FormFactory, { TInputValue } from 'components-react/shared/inputs/FormFactory';
-import { ListInput } from 'components-react/shared/inputs';
+import { ListInput, TextInput } from 'components-react/shared/inputs';
 import Form from 'components-react/shared/inputs/Form';
 import { useRealmObject } from 'components-react/hooks/realm';
 import { useSubscription } from 'components-react/hooks/useSubscription';
@@ -185,14 +184,20 @@ export function StreamSettings() {
     platforms,
     isPrime,
     isLoggedIn,
+    isCustomIngestDualOutputEligible,
+    dualOutputMode,
+    customIngestVertical,
   } = useVuex(() => ({
-      canEditSettings: Services.StreamingService.state.streamingStatus === EStreamingState.Offline,
-      protectedModeEnabled: Services.StreamSettingsService.protectedModeEnabled,
-      needToShowWarning: UserService.isLoggedIn && !StreamSettingsService.protectedModeEnabled,
-      platforms: StreamingService.views.allPlatforms,
-      isPrime: UserService.views.isPrime,
-      isLoggedIn: UserService.isLoggedIn,
-    }));
+    canEditSettings: !StreamingService.views.isStreaming,
+    protectedModeEnabled: StreamSettingsService.protectedModeEnabled,
+    needToShowWarning: UserService.isLoggedIn && !StreamSettingsService.protectedModeEnabled,
+    platforms: StreamingService.views.allPlatforms,
+    isPrime: UserService.views.isPrime,
+    isLoggedIn: UserService.isLoggedIn,
+    isCustomIngestDualOutputEligible: StreamSettingsService.views.isCustomIngestDualOutputEligible,
+    dualOutputMode: DualOutputService.views.dualOutputMode,
+    customIngestVertical: StreamSettingsService.state.customIngestVertical,
+  }));
 
   // Show a message when the user has unlinked/linked their account on web
   useSubscription(
@@ -220,29 +225,7 @@ export function StreamSettings() {
     },
   );
 
-  function disableProtectedMode() {
-    // Custom ingest streams to the server url and stream key the user enters, so the OBS context
-    // has to be `rtmp_custom`. With `rtmp_common` OBS resolves the ingest from the `service` left
-    // behind by the last protected mode stream, so the primary platform's server silently replaces
-    // the custom one.
-    StreamSettingsService.actions.setSettings({
-      protectedModeEnabled: false,
-      streamType: 'rtmp_custom',
-    });
-
-    if (DualOutputService.views.dualOutputMode) {
-      DualOutputService.actions.setDualOutputModeIfPossible(false, true);
-    }
-  }
-
-  function enableProtectedMode() {
-    StreamSettingsService.actions.setSettings({
-      protectedModeEnabled: true,
-      // TODO: BE fix to verify, maybe the stream key should not be cleared here?
-      key: '',
-      streamType: 'rtmp_common',
-    });
-  }
+  const showDualOutputIngest = dualOutputMode && isCustomIngestDualOutputEligible;
 
   return (
     <StreamSettingsCtx.Provider value={controller}>
@@ -272,13 +255,19 @@ export function StreamSettings() {
             {canEditSettings && (
               <div>
                 <Tooltip
-                  title="Stream to a single custom ingest without any linked platforms. Add a custom destination to multistream to a custom RTMP."
+                  title={
+                    isPrime
+                      ? $t(
+                          'Stream to a custom ingest without linked platforms. Ultra supports a custom RTMP ingest for each Dual Output canvas.',
+                        )
+                      : 'Stream to a single custom ingest without any linked platforms. Add a custom destination to multistream to a custom RTMP.'
+                  }
                   lightShadow
                   placement="topLeft"
                 >
                   <a
                     className={styles.customDest}
-                    onClick={disableProtectedMode}
+                    onClick={() => StreamSettingsService.actions.enableCustomIngest()}
                     style={{ marginBottom: '10px' }}
                   >
                     {$t('Stream to custom ingest')}
@@ -302,20 +291,55 @@ export function StreamSettings() {
         {needToShowWarning && (
           <div className="section section--info">
             <b>{$t('Warning')}: </b>
-            {$t(
-              'Streaming to a custom ingest is advanced functionality. Multistreaming is disabled while streaming to a custom ingest and some features may stop working as expected. Switch to recommended settings to multistream to a custom RTMP destination.',
-            )}
+            {isCustomIngestDualOutputEligible
+              ? $t(
+                  'Streaming to a custom ingest is advanced functionality. Dual Output supports a custom RTMP ingest for each canvas. Use recommended settings to stream to linked platforms.',
+                )
+              : $t(
+                  'Streaming to a custom ingest is advanced functionality. Multistreaming is disabled while streaming to a custom ingest and some features may stop working as expected. Switch to recommended settings to multistream to a custom RTMP destination.',
+                )}
             <br />
             <br />
 
             {canEditSettings && (
-              <Button onClick={enableProtectedMode}>{$t('Use recommended settings')}</Button>
+              <Button onClick={() => StreamSettingsService.actions.enableProtectedMode()}>
+                {$t('Use recommended settings')}
+              </Button>
             )}
           </div>
         )}
 
         {/* OBS settings */}
-        {!protectedModeEnabled && canEditSettings && <ObsGenericSettingsForm page="Stream" />}
+        {!protectedModeEnabled && canEditSettings && (
+          <>
+            {showDualOutputIngest && <h2>{$t('Horizontal Custom Ingest')}</h2>}
+            <ObsGenericSettingsForm
+              page="Stream"
+              onChange={formData =>
+                StreamSettingsService.actions.setCustomIngestObsSettings(formData)
+              }
+            />
+            {showDualOutputIngest && (
+              <ObsSettingsSection title={$t('Vertical Custom Ingest')}>
+                <TextInput
+                  name="customIngestVerticalServer"
+                  label={$t('Server')}
+                  value={customIngestVertical?.server ?? ''}
+                  onChange={server =>
+                    StreamSettingsService.actions.setCustomIngestVertical({ server })
+                  }
+                />
+                <TextInput
+                  name="customIngestVerticalKey"
+                  label={$t('Stream Key')}
+                  value={customIngestVertical?.key ?? ''}
+                  onChange={key => StreamSettingsService.actions.setCustomIngestVertical({ key })}
+                  isPassword
+                />
+              </ObsSettingsSection>
+            )}
+          </>
+        )}
 
         {isLoggedIn && <AutoOptimizerSettings />}
       </div>
@@ -489,7 +513,7 @@ function Platform(p: { platform: TPlatform }) {
 
   const { instagramSettings, canEditSettings } = useVuex(() => ({
     instagramSettings: InstagramService.state.settings,
-    canEditSettings: StreamingService.views.streamingStatus === EStreamingState.Offline,
+    canEditSettings: !StreamingService.views.isStreaming,
   }));
 
   const isMerged = StreamingService.views.isPlatformLinked(platform);

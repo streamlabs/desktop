@@ -22,6 +22,7 @@ test('Settings launch enforces runtime eligibility and owns the opened flow', as
           userService: { isLoggedIn: options.loggedIn !== false },
           streamingService: {
             views: {
+              isCustomIngestDualOutput: options.customIngestDualOutput === true,
               isIdle: options.outputIdle !== false,
               isReplayBufferActive: options.replayBufferActive === true,
               savedSettings: { platforms: {}, customDestinations: [], marker: 'saved' },
@@ -58,6 +59,7 @@ test('Settings launch enforces runtime eligibility and owns the opened flow', as
         streaming: run({ outputIdle: false }),
         replayBuffer: run({ replayBufferActive: true }),
         hdr: run({ hdr: true }),
+        customIngestDualOutput: run({ customIngestDualOutput: true }),
         noDestinations: run({ initializationResult: 'no-destinations' }),
         opened: run(),
         hostViews: {
@@ -83,6 +85,8 @@ test('Settings launch enforces runtime eligibility and owns the opened flow', as
   t.is(result.streaming.launchResult, 'output-active');
   t.is(result.replayBuffer.launchResult, 'output-active');
   t.is(result.hdr.launchResult, 'hdr');
+  t.is(result.customIngestDualOutput.launchResult, 'custom-ingest-dual-output');
+  t.is(result.customIngestDualOutput.startCount, 0);
   t.is(result.noDestinations.launchResult, 'no-destinations');
   t.is(result.noDestinations.startCount, 0);
 

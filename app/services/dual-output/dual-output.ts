@@ -433,9 +433,11 @@ export class DualOutputService extends PersistentStatefulService<IDualOutputServ
 
     if (!this.userService.isLoggedIn) return;
 
-    // If a user is not in protected mode (ie using "Stream to a Custom Ingest")
-    // Dual Output will not function correctly and try to overwrite the settings
-    if (status === true && !this.streamSettingsService.protectedModeEnabled) {
+    if (
+      status &&
+      !this.streamSettingsService.protectedModeEnabled &&
+      !this.streamSettingsService.views.isCustomIngestDualOutputEligible
+    ) {
       this.notificationsService.actions.push({
         message: $t(
           'Unable to start Dual Output, update your Stream Settings to "Use Recommended Settings"',

@@ -33,6 +33,7 @@ export const DestinationSwitchers = memo((p: { disabled?: boolean }) => {
     renderedPlatforms,
     isDualOutputMode,
     isPrime,
+    isCustomOnlySelectionAllowed,
     disableCustomDestinationSwitchers,
     disableNonUltraSwitchers,
     nonPrimeBothDisplayPlatform,
@@ -131,15 +132,21 @@ export const DestinationSwitchers = memo((p: { disabled?: boolean }) => {
         enabledPlatformsRef.current = enabledPlatformsRef.current.filter(p => p !== platform);
       }
 
-      // Do not allow disabling the last platform
-      if (!enabledPlatformsRef.current.length) {
+      if (!enabledPlatformsRef.current.length && !isCustomOnlySelectionAllowed()) {
         enabledPlatformsRef.current.push(platform);
       }
 
       emitSwitch();
+      if (!enabledPlatformsRef.current.length) emitSwitch.flush();
       return enabledPlatformsRef.current.includes(platform);
     },
-    [emitSwitch, isPrime, disabledHorizontalUltraSwitcher, disabledVerticalUltraSwitcher],
+    [
+      emitSwitch,
+      isPrime,
+      isCustomOnlySelectionAllowed,
+      disabledHorizontalUltraSwitcher,
+      disabledVerticalUltraSwitcher,
+    ],
   );
 
   const toggleNonUltraPlatform = useCallback(
@@ -205,17 +212,35 @@ export const DestinationSwitchers = memo((p: { disabled?: boolean }) => {
         return toggleNonUltraDestination(index, enabled);
       }
 
-      enabledDestRef.current = enabledDestRef.current.filter((dest, i) => i !== index);
-
-      if (enabled) {
-        enabledDestRef.current.push(index);
+      const remaining = enabledDestRef.current.filter(destIndex => destIndex !== index);
+      if (
+        !enabled &&
+        !enabledPlatformsRef.current.length &&
+        isCustomOnlySelectionAllowed() &&
+        !remaining.some(destIndex => !customDestinations[destIndex].dualStream)
+      ) {
+        return true;
       }
 
-      emitSwitch(index, enabled);
+      enabledDestRef.current = enabled ? [...remaining, index] : remaining;
+      if (isDualOutputMode) {
+        // A custom toggle and the last platform toggle can share a debounce window. Save both in click order.
+        emitSwitch.flush();
+        switchCustomDestination(index, enabled);
+      } else {
+        emitSwitch(index, enabled);
+      }
 
       return enabledDestRef.current.includes(index);
     },
-    [emitSwitch, enabledDestRef, isPrime],
+    [
+      emitSwitch,
+      isCustomOnlySelectionAllowed,
+      customDestinations,
+      isPrime,
+      isDualOutputMode,
+      switchCustomDestination,
+    ],
   );
 
   const toggleNonUltraDestination = useCallback(

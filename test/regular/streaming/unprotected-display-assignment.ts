@@ -24,12 +24,6 @@ test('Unprotected Twitch Go Live ignores saved Dual Output destinations', async 
       const originalState = Object.getOwnPropertyDescriptor(user, 'state');
       const originalDualOutputState = Object.getOwnPropertyDescriptor(dualOutput, 'state');
       const originalFetchGame = twitch.fetchGame;
-      // Saved destinations no longer enable Dual Output on their own. Simulate its
-      // persisted toggle so the protected-mode checks exercise both displays.
-      Object.defineProperty(dualOutput, 'state', {
-        configurable: true,
-        value: { ...dualOutput.state, dualOutputMode: true },
-      });
       // The category input fetches its thumbnail in the child renderer when mounted.
       twitch.fetchGame = () => Promise.resolve(undefined);
       Object.defineProperty(user, 'state', {
@@ -121,6 +115,7 @@ test('Unprotected Twitch Go Live ignores saved Dual Output destinations', async 
       const manager = (window as any).servicesManager;
       const streaming = manager.getResource('StreamingService');
       const settings = manager.getResource('StreamSettingsService');
+      const dualOutput = manager.getResource('DualOutputService');
       manager.getResource('WindowsService').closeChildWindow();
       const saved = JSON.parse(JSON.stringify(settings.state.goLiveSettings));
       const unprotected = {
@@ -128,6 +123,10 @@ test('Unprotected Twitch Go Live ignores saved Dual Output destinations', async 
         dualOutput: streaming.views.isDualOutputMode,
       };
       settings.setSettings({ protectedModeEnabled: true });
+      Object.defineProperty(dualOutput, 'state', {
+        configurable: true,
+        value: { ...dualOutput.state, dualOutputMode: true },
+      });
       const protectedValid = streaming.views.hasValidDisplayAssignment;
       settings.setSettings({
         goLiveSettings: {
