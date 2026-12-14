@@ -7,7 +7,6 @@ import { click, clickButton, focusChild, focusMain } from '../helpers/modules/co
 import { getApiClient } from '../helpers/api-client';
 import { ScenesService } from 'services/api/external-api/scenes/scenes';
 import { TransitionsService } from 'services/api/external-api/transitions/transitions';
-import { executeWithLogging } from '../helpers/webdriver/runner-utils';
 import { sleep } from '../helpers/sleep';
 
 // Pass restartAppAfterEachTest to true to restart the app after each test.
@@ -93,41 +92,29 @@ test('Changing connections', async t => {
   const connectionEnd = 'Scene';
 
   // We need at least 2 scenes to edit transitions
-  await executeWithLogging('addScene', () => addScene('Other Scene'));
+  await addScene('Other Scene');
 
   await focusMain();
   await clickSceneTransitions();
   await focusChild();
-  await executeWithLogging('click Add Transition', async () =>
-    (await app.client.$('button=Add Transition')).click(),
-  );
-  await executeWithLogging('dismissModal', () => dismissModal(t));
-  await executeWithLogging('click Connections (1st)', async () =>
-    (await app.client.$('span=Connections')).click(),
-  );
-  await executeWithLogging('click Add Connection', async () =>
-    (await app.client.$('button=Add Connection')).click(),
-  );
+  await (await app.client.$('button=Add Transition')).click();
+  await dismissModal(t);
+  await (await app.client.$('span=Connections')).click();
+  await (await app.client.$('button=Add Connection')).click();
   // Wait for the connection modal's appear animation to play
   await sleep(500);
-  await executeWithLogging('fillForm connection', () =>
-    fillForm({
-      fromSceneId: connectionBegin,
-      transitionId: connectionTransition,
-      toSceneId: connectionEnd,
-    }),
-  );
-  await executeWithLogging('click Done', async () => (await app.client.$('button=Done')).click());
+  await fillForm({
+    fromSceneId: connectionBegin,
+    transitionId: connectionTransition,
+    toSceneId: connectionEnd,
+  });
+  await (await t.context.app.client.$('button=Done')).click();
   await focusMain();
   await clickSceneTransitions();
   await focusChild();
 
-  await executeWithLogging('click Connections (2nd)', async () =>
-    (await app.client.$('span=Connections')).click(),
-  );
-  await executeWithLogging('click .icon-edit', async () =>
-    (await app.client.$('.icon-edit')).click(),
-  );
+  await (await app.client.$('span=Connections')).click();
+  await (await app.client.$('.icon-edit')).click();
 
   t.true(
     await assertFormContains({
