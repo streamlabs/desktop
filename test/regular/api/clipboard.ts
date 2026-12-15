@@ -44,7 +44,7 @@ test('Simple copy/paste', async t => {
 
   selectionService.select([getNodeId('Folder1'), getNodeId('Item2')]);
   clipboardService.copy();
-  await clipboardService.paste();
+  clipboardService.paste();
 
   t.true(
     sceneBuilder.isEqualTo(`
@@ -69,7 +69,7 @@ test('Copy/paste folder with items', async t => {
 
   selectionService.select([getNodeId('Folder2')]);
   clipboardService.copy();
-  await clipboardService.paste();
+  clipboardService.paste();
 
   t.true(
     sceneBuilder.isEqualTo(`
@@ -98,7 +98,7 @@ test('Copy/paste nodes between scene collections', async t => {
 
   await sceneCollectionsService.create({ name: 'New Collection' });
 
-  await clipboardService.paste();
+  clipboardService.paste();
 
   t.true(
     sceneBuilder.isEqualTo(`
@@ -110,7 +110,7 @@ test('Copy/paste nodes between scene collections', async t => {
 
   const sourcesCount = sourcesService.getSources().length;
 
-  await clipboardService.paste();
+  clipboardService.paste();
 
   t.true(
     sceneBuilder.isEqualTo(`
@@ -191,7 +191,7 @@ test('Copy/paste scenes between scene collections', async t => {
 
   await sceneCollectionsService.create({ name: 'Collection2' });
 
-  await clipboardService.paste();
+  clipboardService.paste();
 
   t.true(
     sceneBuilder.isEqualTo(`
@@ -234,7 +234,7 @@ test('Copy/paste duplicate sources', async t => {
   clipboardService.copy();
   const sourcesCount = selectionService.getSources().length;
 
-  await clipboardService.paste(true);
+  clipboardService.paste(true);
 
   t.true(
     sceneBuilder.isEqualTo(`

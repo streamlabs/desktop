@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Services } from '../service-provider';
 import { $t } from 'services/i18n';
-import * as remote from '@electron/remote';
+import { clipboard } from 'electron';
 import { getPlatformService, TPlatform } from 'services/platforms';
 import { message } from 'antd';
 import { CloseOutlined, ShareAltOutlined } from '@ant-design/icons';
@@ -111,7 +111,7 @@ export const ShareStreamLink = () => {
 };
 
 const copyToClipboard = (link: string) => {
-  remote.clipboard.writeText(link);
+  clipboard.writeText(link);
   message.open({
     type: 'success',
     content: $t('Copied to clipboard'),
