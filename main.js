@@ -524,6 +524,18 @@ async function startApp() {
   if (pjson.env === 'production') {
     Raven.config(pjson.sentryFrontendDSN, {
       release: process.env.SLOBS_VERSION,
+      // Raven has no contexts API, so attach the OS context to each event
+      dataCallback: data => {
+        data.contexts = {
+          ...data.contexts,
+          os: {
+            name: process.platform === 'darwin' ? 'macOS' : 'Windows',
+            version: process.getSystemVersion(),
+            kernel_version: os.release(),
+          },
+        };
+        return data;
+      },
     }).install((err, initialErr, eventId) => {
       handleFinishedReport();
     });

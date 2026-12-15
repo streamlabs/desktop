@@ -29,6 +29,7 @@ import { UserService, setSentryContext } from 'services/user';
 import { getResource } from 'services';
 import * as obs from '../obs-api';
 import path from 'path';
+import os from 'os';
 import util from 'util';
 import { Loader, Blank } from 'components/shared/ReactComponentList';
 import Main from 'components/windows/Main';
@@ -181,6 +182,14 @@ if (isProduction || process.env.SLOBS_REPORT_TO_SENTRY) {
       return isSampled || event.tags?.feature === 'highlighter' ? event : null;
     },
     integrations: [new Integrations.Vue({ Vue })],
+  });
+
+  // Sentry otherwise derives the OS from the user agent, which Chromium
+  // freezes at macOS 10.15.7, so report the real OS version explicitly.
+  Sentry.setContext('os', {
+    name: process.platform === 'darwin' ? 'macOS' : 'Windows',
+    version: process.getSystemVersion(),
+    kernel_version: os.release(),
   });
 
   const oldConsoleError = console.error;
