@@ -22,6 +22,6 @@
   "Lower graphics settings until you stop lagging frames": "Zmniejsz ustawienia graficzne, aż klatki przestaną się opóźniać",
   "Disable hardware decoding under any media sources(This will slightly increase cpu over gpu)": "Wyłącz sprzętowe dekodowanie przy każdym źródle mediów (To przeniesie zużycie na CPU z GPU)",
   "CPU usage threshold in Dual Output mode": "Próg użycia procesora w trybie Dual Output",
-  "Streamlabs has detected dropped frames": "Streamlabs has detected dropped frames",
-  "Some frames have not been uploaded. This problem is usually related to a poor network connection.": "Some frames have not been uploaded. This problem is usually related to a poor network connection."
+  "Streamlabs has detected dropped frames": "Streamlabs wykrył zgubione klatki",
+  "Some frames have not been uploaded. This problem is usually related to a poor network connection.": "Niektóre klatki nie zostały przesłane. Ten problem jest zazwyczaj związany ze słabym połączeniem sieciowym."
 }
