@@ -5,7 +5,7 @@
   "Paid": "Оплачено",
   "All Tiers": "Все уровни",
   "Patreon Audience": "Аудитория Patreon",
-  "Patreon requires a title of at least %{value} characters": "Patreon requires a title of at least %{value} characters",
-  "Patreon requires a description of at least %{value} characters": "Patreon requires a description of at least %{value} characters",
+  "Patreon requires a title of at least %{value} characters": "Для Patreon требуется заголовок длиной не менее %{value} символов",
+  "Patreon requires a description of at least %{value} characters": "Для Patreon требуется описание длиной не менее %{value} символов",
   "Error ending Patreon stream": "Error ending Patreon stream"
 }
