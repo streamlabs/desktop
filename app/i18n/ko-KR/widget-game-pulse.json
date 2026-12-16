@@ -21,13 +21,13 @@
   "No triggers available.": "사용 가능한 트리거가 없습니다.",
   "Animation Settings": "애니메이션 설정",
   "Real time alerts reacting to your in game events.": "게임 내 이벤트에 반응하는 실시간 알림.",
-  "Event Type": "Event Type",
-  "General Game Settings": "General Game Settings",
-  "Enable All": "Enable All",
-  "Disable All": "Disable All",
-  "Total Amount": "Total Amount",
-  "Level Range Type": "Level Range Type",
-  "Action Settings": "Action Settings",
-  "Text To Speech": "Text To Speech",
-  "Voice": "Voice"
+  "Event Type": "이벤트 유형",
+  "General Game Settings": "일반 게임 설정",
+  "Enable All": "모두 활성화",
+  "Disable All": "모두 비활성화",
+  "Total Amount": "총액",
+  "Level Range Type": "레벨 범위 유형",
+  "Action Settings": "작업 설정",
+  "Text To Speech": "텍스트 음성 변환",
+  "Voice": "보이스"
 }
