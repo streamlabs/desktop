@@ -29,7 +29,7 @@
   "Change Link": "링크 변경",
   "Clear Link": "링크 지우기",
   "Media URL": "미디어 URL",
-  "Only .jpeg and .png is supported": "Only .jpeg and .png is supported",
-  "This file could not be uploaded": "This file could not be uploaded",
-  "You must have Streamlabs Ultra to use this media": "You must have Streamlabs Ultra to use this media"
+  "Only .jpeg and .png is supported": ".jpeg 및 .png 형식만 지원해.",
+  "This file could not be uploaded": "이 파일을 업로드할 수 없어.",
+  "You must have Streamlabs Ultra to use this media": "이 미디어를 사용하려면 Streamlabs Ultra가 필요해."
 }
