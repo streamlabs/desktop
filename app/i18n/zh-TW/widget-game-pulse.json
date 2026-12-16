@@ -21,13 +21,13 @@
   "No triggers available.": "沒有可用的觸發條件。",
   "Animation Settings": "動畫設定",
   "Real time alerts reacting to your in game events.": "隨您的遊戲內事件即時反應的通知。",
-  "Event Type": "Event Type",
-  "General Game Settings": "General Game Settings",
-  "Enable All": "Enable All",
-  "Disable All": "Disable All",
-  "Total Amount": "Total Amount",
-  "Level Range Type": "Level Range Type",
-  "Action Settings": "Action Settings",
-  "Text To Speech": "Text To Speech",
-  "Voice": "Voice"
+  "Event Type": "事件類型",
+  "General Game Settings": "一般遊戲設定",
+  "Enable All": "全部啟用",
+  "Disable All": "全部停用",
+  "Total Amount": "總金額",
+  "Level Range Type": "等級範圍類型",
+  "Action Settings": "動作設定",
+  "Text To Speech": "文字轉語音",
+  "Voice": "語音"
 }
