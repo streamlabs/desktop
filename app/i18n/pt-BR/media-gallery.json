@@ -29,7 +29,7 @@
   "Change Link": "Mudar link",
   "Clear Link": "Excluir link",
   "Media URL": "URL da mídia",
-  "Only .jpeg and .png is supported": "Only .jpeg and .png is supported",
-  "This file could not be uploaded": "This file could not be uploaded",
-  "You must have Streamlabs Ultra to use this media": "You must have Streamlabs Ultra to use this media"
+  "Only .jpeg and .png is supported": "Apenas .jpeg e .png são suportados",
+  "This file could not be uploaded": "Não foi possível carregar este arquivo",
+  "You must have Streamlabs Ultra to use this media": "Você precisa ter o Streamlabs Ultra para usar esta mídia"
 }
