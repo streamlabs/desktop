@@ -1,6 +1,6 @@
 {
-  "Toggle horizontal display": "Toggle horizontal display",
-  "Toggle vertical display": "Toggle vertical display",
+  "Toggle horizontal display": "Alternar visualización horizontal",
+  "Toggle vertical display": "Alternar visualización vertical",
   "Error stopping stream: default streams do not exist.": "Error al detener el stream: los streams predeterminados no existen.",
-  "The stream key is missing for the %{display} output. Please configure your streaming settings.": "The stream key is missing for the %{display} output. Please configure your streaming settings."
+  "The stream key is missing for the %{display} output. Please configure your streaming settings.": "Falta la clave de transmisión para la salida %{display}. Por favor, configura tus ajustes de transmisión."
 }

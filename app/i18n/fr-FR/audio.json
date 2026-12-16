@@ -45,5 +45,5 @@
   "Mic/Auxiliary Device 3": "Micro/Dispositif auxiliaire 3",
   "Recording Audio Encoder": "Encodeur audio d’enregistrement",
   "Enable Muted Notifications": "Activer les notifications silencieuses",
-  "Audio Track (Format FLV does not support multiple audio tracks per recording)": "Audio Track (Format FLV does not support multiple audio tracks per recording)"
+  "Audio Track (Format FLV does not support multiple audio tracks per recording)": "Piste audio (le format FLV ne prend pas en charge plusieurs pistes audio par enregistrement)"
 }

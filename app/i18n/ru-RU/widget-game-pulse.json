@@ -21,13 +21,13 @@
   "No triggers available.": "Доступные триггеры отсутствуют.",
   "Animation Settings": "Настройки анимации",
   "Real time alerts reacting to your in game events.": "Оповещения в реальном времени, реагирующие на события в игре.",
-  "Event Type": "Event Type",
-  "General Game Settings": "General Game Settings",
-  "Enable All": "Enable All",
-  "Disable All": "Disable All",
-  "Total Amount": "Total Amount",
-  "Level Range Type": "Level Range Type",
-  "Action Settings": "Action Settings",
-  "Text To Speech": "Text To Speech",
-  "Voice": "Voice"
+  "Event Type": "Тип события",
+  "General Game Settings": "Общие настройки игры",
+  "Enable All": "Включить все",
+  "Disable All": "Отключить все",
+  "Total Amount": "Итого",
+  "Level Range Type": "Тип диапазона уровней",
+  "Action Settings": "Настройки действий",
+  "Text To Speech": "Озвучивание текста",
+  "Voice": "Голос"
 }

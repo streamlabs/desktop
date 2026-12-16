@@ -8,9 +8,9 @@
   "Uninstall": "Kaldırın",
   "Other installed apps:": "Diğer yüklü uygulamalar:",
   "Open": "Aç",
-  "Pin": "Pin",
-  "Unpin": "Unpin",
-  "Pinned Apps": "Pinned Apps",
-  "Pin up to %{count} apps to the navigation bar.": "Pin up to %{count} apps to the navigation bar.",
-  "You can pin up to %{count} apps. Unpin an app to pin this one.": "You can pin up to %{count} apps. Unpin an app to pin this one."
+  "Pin": "Sabitle",
+  "Unpin": "Sabitlemeyi kaldır",
+  "Pinned Apps": "Sabitlenmiş Uygulamalar",
+  "Pin up to %{count} apps to the navigation bar.": "Gezinme çubuğuna %{count} adede kadar uygulama sabitleyin.",
+  "You can pin up to %{count} apps. Unpin an app to pin this one.": "%{count} adede kadar uygulama sabitleyebilirsiniz. Bunu sabitlemek için bir uygulamanın sabitlemesini kaldırın."
 }

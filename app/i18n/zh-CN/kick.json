@@ -11,6 +11,7 @@
   "Put in 2FA": "输入双因子验证",
   "After 2FA, the stream key has been generated and will be available for Streamlabs Desktop for that channel. You should now be able to go live on Kick.": "完成双因子验证后，直播密钥已生成，可用于该频道的 Streamlabs Desktop。现在，您应该可以在 Kick 上直播了。",
   "Stream Shift Error: Kick is not live": "Stream Shift 错误：Kick 当前没有直播",
-  "Failed to start stream on Kick.": "Failed to start stream on Kick.",
-  "Permissions to generate stream key for Kick are missing. In order to go live on Kick, you must first generate a stream key on Kick to be available for Streamlabs Desktop. Please follow these steps:": "Permissions to generate stream key for Kick are missing. In order to go live on Kick, you must first generate a stream key on Kick to be available for Streamlabs Desktop. Please follow these steps:"
+  "Failed to start stream on Kick.": "无法在 Kick 上开始直播。",
+  "Permissions to generate stream key for Kick are missing. In order to go live on Kick, you must first generate a stream key on Kick to be available for Streamlabs Desktop. Please follow these steps:": "缺少为 Kick 生成推流码的权限。要在 Kick 上进行直播，您必须先在 Kick 上生成一个推流码，以便 Streamlabs Desktop 使用。请按照以下步骤操作：",
+  "Error ending Kick stream": "Error ending Kick stream"
 }

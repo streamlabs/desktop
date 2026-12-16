@@ -29,7 +29,7 @@
   "Change Link": "リンクを変更",
   "Clear Link": "リンクをクリア",
   "Media URL": "メディア URL",
-  "Only .jpeg and .png is supported": "Only .jpeg and .png is supported",
-  "This file could not be uploaded": "This file could not be uploaded",
-  "You must have Streamlabs Ultra to use this media": "You must have Streamlabs Ultra to use this media"
+  "Only .jpeg and .png is supported": ".jpeg および .png のみがサポートされています",
+  "This file could not be uploaded": "このファイルをアップロードできませんでした",
+  "You must have Streamlabs Ultra to use this media": "このメディアを使用するには Streamlabs Ultra が必要です"
 }

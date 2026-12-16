@@ -1,9 +1,9 @@
 {
-  "Allow this action?": "Allow this action?",
-  "Your avatar wants to: %{action}": "Your avatar wants to: %{action}",
-  "Your avatar is asking permission for something you requested by voice.": "Your avatar is asking permission for something you requested by voice.",
-  "This cannot be undone.": "This cannot be undone.",
-  "Allow once": "Allow once",
-  "Always allow": "Always allow",
-  "Deny": "Deny"
+  "Allow this action?": "允许此操作吗？",
+  "Your avatar wants to: %{action}": "您的虚拟形象想要：%{action}",
+  "Your avatar is asking permission for something you requested by voice.": "您的虚拟形象正在请求您通过语音发出的某项操作的权限。",
+  "This cannot be undone.": "此操作无法撤销。",
+  "Allow once": "仅允许一次",
+  "Always allow": "始终允许",
+  "Deny": "拒绝"
 }

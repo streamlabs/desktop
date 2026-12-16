@@ -53,8 +53,8 @@
   "Allow your viewers to tip to share videos on your stream.": "Laat je kijkers een fooi geven om video's op je stream te delen.",
   "Twitch Subscribers": "Twitch-abonnees",
   "YouTube Members": "YouTube-leden",
-  "X Followers": "X Followers",
-  "X Subscribers": "X Subscribers",
+  "X Followers": "X-volgers",
+  "X Subscribers": "X-abonnees",
   "Media Share": "Mediashare",
   "Subscriber": "Abonnee",
   "Membership": "Lidmaatschap",
@@ -67,7 +67,7 @@
   "YouTube Subscriptions": "YouTube-abonnementen",
   "YouTube Memberships": "YouTube-lidmaatschappen",
   "YouTube Super Chats": "YouTube-superchats",
-  "YouTube Jewel Gifts": "YouTube Jewel Gifts",
+  "YouTube Jewel Gifts": "YouTube Jewel-geschenken",
   "YouTube Super Stickers": "YouTube Super Stickers",
   "Periscope Super Hearts": "Super Hearts Periscope",
   "Picarto Follows": "Picarto-follows",
@@ -177,6 +177,6 @@
   "Goals": "Doelen",
   "Flair": "Flair",
   "Charity": "Goed doel",
-  "Saving custom code can have potential security risks, make sure you trust the code you are about to apply.": "Saving custom code can have potential security risks, make sure you trust the code you are about to apply.",
-  "Something went wrong while loading settings for %{widgetName}. Please reopen the settings window or re-add the widget.": "Something went wrong while loading settings for %{widgetName}. Please reopen the settings window or re-add the widget."
+  "Saving custom code can have potential security risks, make sure you trust the code you are about to apply.": "Het opslaan van aangepaste code kan potentiële beveiligingsrisico's met zich meebrengen, zorg ervoor dat je de code die je gaat toepassen vertrouwt.",
+  "Something went wrong while loading settings for %{widgetName}. Please reopen the settings window or re-add the widget.": "Er is iets fout gegaan bij het laden van instellingen voor %{widgetName}. Open het instellingenvenster opnieuw of voeg de widget opnieuw toe."
 }

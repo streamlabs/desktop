@@ -22,6 +22,6 @@
   "Lower graphics settings until you stop lagging frames": "Снизьте настройки графики, чтобы устранить отставание кадров",
   "Disable hardware decoding under any media sources(This will slightly increase cpu over gpu)": "Отключить аппаратное декодирование всех медиаисточников (больше нагрузка на ЦП вместо ГЦ)",
   "CPU usage threshold in Dual Output mode": "Порог использования процессора в режиме Dual Output",
-  "Streamlabs has detected dropped frames": "Streamlabs has detected dropped frames",
-  "Some frames have not been uploaded. This problem is usually related to a poor network connection.": "Some frames have not been uploaded. This problem is usually related to a poor network connection."
+  "Streamlabs has detected dropped frames": "Приложение Streamlabs обнаружило выпавшие кадры",
+  "Some frames have not been uploaded. This problem is usually related to a poor network connection.": "Некоторые кадры не были загружены. Эта проблема обычно связана с плохим сетевым соединением."
 }
