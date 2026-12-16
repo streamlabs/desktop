@@ -21,13 +21,13 @@
   "No triggers available.": "Kullanılabilir tetikleyici yok.",
   "Animation Settings": "Animasyon Ayarları",
   "Real time alerts reacting to your in game events.": "Oyun içi etkinliklerinize tepki veren gerçek zamanlı uyarılar.",
-  "Event Type": "Event Type",
-  "General Game Settings": "General Game Settings",
-  "Enable All": "Enable All",
-  "Disable All": "Disable All",
-  "Total Amount": "Total Amount",
-  "Level Range Type": "Level Range Type",
-  "Action Settings": "Action Settings",
-  "Text To Speech": "Text To Speech",
-  "Voice": "Voice"
+  "Event Type": "Etkinlik Türü",
+  "General Game Settings": "Genel Oyun Ayarları",
+  "Enable All": "Tümünü Etkinleştir",
+  "Disable All": "Tümünü Devre Dışı Bırak",
+  "Total Amount": "Toplam Tutar",
+  "Level Range Type": "Seviye Aralığı Türü",
+  "Action Settings": "Eylem Ayarları",
+  "Text To Speech": "Metin Okuma",
+  "Voice": "Ses"
 }

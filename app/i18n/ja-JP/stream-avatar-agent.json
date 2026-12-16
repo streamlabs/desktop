@@ -1,9 +1,9 @@
 {
-  "Allow this action?": "Allow this action?",
-  "Your avatar wants to: %{action}": "Your avatar wants to: %{action}",
-  "Your avatar is asking permission for something you requested by voice.": "Your avatar is asking permission for something you requested by voice.",
-  "This cannot be undone.": "This cannot be undone.",
-  "Allow once": "Allow once",
-  "Always allow": "Always allow",
-  "Deny": "Deny"
+  "Allow this action?": "この操作を許可しますか？",
+  "Your avatar wants to: %{action}": "アバターが次のことを求めています: %{action}",
+  "Your avatar is asking permission for something you requested by voice.": "アバターが、あなたが音声でリクエストしたことについて許可を求めています。",
+  "This cannot be undone.": "これは元に戻せません。",
+  "Allow once": "1回だけ許可する",
+  "Always allow": "常に許可する",
+  "Deny": "拒否"
 }

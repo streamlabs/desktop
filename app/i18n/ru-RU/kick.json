@@ -11,6 +11,7 @@
   "Put in 2FA": "Установить двухфакторную аутентификацию",
   "After 2FA, the stream key has been generated and will be available for Streamlabs Desktop for that channel. You should now be able to go live on Kick.": "После двухфакторной аутентификации ключ потока будет сгенерирован и доступен для Streamlabs Desktop для этого канала. Теперь вы можете начать трансляцию на Kick.",
   "Stream Shift Error: Kick is not live": "Ошибка Stream Shift: прямая трансляция на Kick не осуществляется",
-  "Failed to start stream on Kick.": "Failed to start stream on Kick.",
-  "Permissions to generate stream key for Kick are missing. In order to go live on Kick, you must first generate a stream key on Kick to be available for Streamlabs Desktop. Please follow these steps:": "Permissions to generate stream key for Kick are missing. In order to go live on Kick, you must first generate a stream key on Kick to be available for Streamlabs Desktop. Please follow these steps:"
+  "Failed to start stream on Kick.": "Не удалось запустить трансляцию на Kick.",
+  "Permissions to generate stream key for Kick are missing. In order to go live on Kick, you must first generate a stream key on Kick to be available for Streamlabs Desktop. Please follow these steps:": "Отсутствуют разрешения на создание ключа трансляции для Kick. Чтобы выйти в эфир на Kick, сначала необходимо создать ключ трансляции на Kick, чтобы он стал доступен для Streamlabs Desktop. Пожалуйста, выполните следующие действия:",
+  "Error ending Kick stream": "Error ending Kick stream"
 }

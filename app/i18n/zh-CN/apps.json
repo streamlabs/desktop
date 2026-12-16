@@ -8,9 +8,9 @@
   "Uninstall": "卸载",
   "Other installed apps:": "其他已安装的应用程序：",
   "Open": "打开",
-  "Pin": "Pin",
-  "Unpin": "Unpin",
-  "Pinned Apps": "Pinned Apps",
-  "Pin up to %{count} apps to the navigation bar.": "Pin up to %{count} apps to the navigation bar.",
-  "You can pin up to %{count} apps. Unpin an app to pin this one.": "You can pin up to %{count} apps. Unpin an app to pin this one."
+  "Pin": "固定",
+  "Unpin": "取消固定",
+  "Pinned Apps": "已固定的应用",
+  "Pin up to %{count} apps to the navigation bar.": "最多可将 %{count} 个应用固定到导航栏。",
+  "You can pin up to %{count} apps. Unpin an app to pin this one.": "您最多可固定 %{count} 个应用。请先取消固定一个应用，然后再固定此应用。"
 }

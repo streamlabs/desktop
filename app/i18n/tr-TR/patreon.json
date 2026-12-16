@@ -5,6 +5,7 @@
   "Paid": "Ödenen",
   "All Tiers": "Tüm Seviyeler",
   "Patreon Audience": "Patreon Kitlesi",
-  "Patreon requires a title of at least %{value} characters": "Patreon requires a title of at least %{value} characters",
-  "Patreon requires a description of at least %{value} characters": "Patreon requires a description of at least %{value} characters"
+  "Patreon requires a title of at least %{value} characters": "Patreon en az %{value} karakterlik bir başlık gerektirir",
+  "Patreon requires a description of at least %{value} characters": "Patreon en az %{value} karakterlik bir açıklama gerektirir",
+  "Error ending Patreon stream": "Error ending Patreon stream"
 }

@@ -8,9 +8,9 @@
   "Uninstall": "Удалить",
   "Other installed apps:": "Другие установленные приложения:",
   "Open": "Открыть",
-  "Pin": "Pin",
-  "Unpin": "Unpin",
-  "Pinned Apps": "Pinned Apps",
-  "Pin up to %{count} apps to the navigation bar.": "Pin up to %{count} apps to the navigation bar.",
-  "You can pin up to %{count} apps. Unpin an app to pin this one.": "You can pin up to %{count} apps. Unpin an app to pin this one."
+  "Pin": "Закрепить",
+  "Unpin": "Открепить",
+  "Pinned Apps": "Закрепленные приложения",
+  "Pin up to %{count} apps to the navigation bar.": "Закрепите до %{count} приложений на панели навигации.",
+  "You can pin up to %{count} apps. Unpin an app to pin this one.": "Вы можете закрепить до %{count} приложений. Открепите приложение, чтобы закрепить это."
 }

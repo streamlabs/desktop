@@ -5,6 +5,7 @@
   "Paid": "Betaald",
   "All Tiers": "Alle niveaus",
   "Patreon Audience": "Patreon-doelgroep",
-  "Patreon requires a title of at least %{value} characters": "Patreon requires a title of at least %{value} characters",
-  "Patreon requires a description of at least %{value} characters": "Patreon requires a description of at least %{value} characters"
+  "Patreon requires a title of at least %{value} characters": "Patreon vereist een titel van ten minste %{value} tekens",
+  "Patreon requires a description of at least %{value} characters": "Patreon vereist een beschrijving van ten minste %{value} tekens",
+  "Error ending Patreon stream": "Error ending Patreon stream"
 }

@@ -1,9 +1,9 @@
 {
-  "Allow this action?": "Allow this action?",
-  "Your avatar wants to: %{action}": "Your avatar wants to: %{action}",
-  "Your avatar is asking permission for something you requested by voice.": "Your avatar is asking permission for something you requested by voice.",
-  "This cannot be undone.": "This cannot be undone.",
-  "Allow once": "Allow once",
-  "Always allow": "Always allow",
-  "Deny": "Deny"
+  "Allow this action?": "이 작업을 허용할까?",
+  "Your avatar wants to: %{action}": "아바타가 다음을 원해: %{action}",
+  "Your avatar is asking permission for something you requested by voice.": "아바타가 네가 음성으로 요청한 것에 대해 권한을 요청하고 있어.",
+  "This cannot be undone.": "이 작업은 취소할 수 없습니다.",
+  "Allow once": "한 번만 허용",
+  "Always allow": "항상 허용",
+  "Deny": "거부"
 }

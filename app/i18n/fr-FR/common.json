@@ -82,7 +82,7 @@
   "OBSInit.NotSupportedError": "Échec de l'initialisation e Streamlabs. Vos pilotes vidéo sont peut-être obsolètes ou Streamlabs Desktop n'est peut-être pas pris en charge par votre système.",
   "Logged In": "Connecté(e)",
   "Log Out": "Déconnexion",
-  "%{platform} User": "%{platform} User",
+  "%{platform} User": "Utilisateur de %{platform}",
   "Layout Editor": "Éditeur de disposition",
   "Are you sure you want to import multiple files?": "Êtes-vous sûr de vouloir importer plusieurs fichiers?",
   "Studio": "Studio",

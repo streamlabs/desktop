@@ -17,13 +17,13 @@
   "Unknown error, please contact support": "Errore sconosciuto, contatta l'assistenza",
   "Custom Destination": "Destinazione personalizzata",
   "This app is currently popped out in another window.": "Questa applicazione è attualmente visualizzata in un'altra finestra.",
-  "Pop Out App": "Pop Out App",
+  "Pop Out App": "Apri app in una finestra separata",
   "Error granting chat permissions.": "Errore nel concedere i permessi di chat.",
   "Authentication Error": "Errore di autenticazione",
   "Diagnostic Report Uploaded Successfully": "Report diagnostico caricato correttamente",
   "Copy Report ID": "Copia ID report",
   "The diagnostic report was securely uploaded, and the Report ID below has been copied to your clipboard. Please provide the Report ID to the Streamlabs Streamer Success Team.": "Il report diagnostico è stato caricato correttamente e l'ID report sottostante è stato copiato negli Appunti del tuo dispositivo. Fornisci l'ID report al team Streamlabs Streamer Success.",
-  "Unknown %{platform} error": "Unknown %{platform} error",
+  "Unknown %{platform} error": "Errore %{platform} sconosciuto",
   "A previous Streamlabs Desktop session is still running as administrator.": "A previous Streamlabs Desktop session is still running as administrator.",
   "Close the previous session, or start Streamlabs Desktop as administrator. Browser sources are unavailable until then.": "Close the previous session, or start Streamlabs Desktop as administrator. Browser sources are unavailable until then."
 }

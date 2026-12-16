@@ -21,13 +21,13 @@
   "No triggers available.": "Geen triggers beschikbaar.",
   "Animation Settings": "Animatie-instellingen",
   "Real time alerts reacting to your in game events.": "Real-time meldingen die reageren op wat er in je game gebeurt.",
-  "Event Type": "Event Type",
-  "General Game Settings": "General Game Settings",
-  "Enable All": "Enable All",
-  "Disable All": "Disable All",
-  "Total Amount": "Total Amount",
-  "Level Range Type": "Level Range Type",
-  "Action Settings": "Action Settings",
-  "Text To Speech": "Text To Speech",
-  "Voice": "Voice"
+  "Event Type": "Evenementtype",
+  "General Game Settings": "Algemene game-instellingen",
+  "Enable All": "Alles inschakelen",
+  "Disable All": "Alles uitschakelen",
+  "Total Amount": "Totaal bedrag",
+  "Level Range Type": "Type levelbereik",
+  "Action Settings": "Actie-instellingen",
+  "Text To Speech": "Tekst naar spraak",
+  "Voice": "Stem"
 }

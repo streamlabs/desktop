@@ -8,9 +8,9 @@
   "Uninstall": "제거",
   "Other installed apps:": "기타 설치된 앱:",
   "Open": "열기",
-  "Pin": "Pin",
-  "Unpin": "Unpin",
-  "Pinned Apps": "Pinned Apps",
-  "Pin up to %{count} apps to the navigation bar.": "Pin up to %{count} apps to the navigation bar.",
-  "You can pin up to %{count} apps. Unpin an app to pin this one.": "You can pin up to %{count} apps. Unpin an app to pin this one."
+  "Pin": "고정",
+  "Unpin": "고정 해제",
+  "Pinned Apps": "고정된 앱",
+  "Pin up to %{count} apps to the navigation bar.": "탐색 모음에 앱을 최대 %{count}개까지 고정하세요.",
+  "You can pin up to %{count} apps. Unpin an app to pin this one.": "앱을 최대 %{count}개까지 고정할 수 있습니다. 이 앱을 고정하려면 다른 앱의 고정을 해제하세요."
 }

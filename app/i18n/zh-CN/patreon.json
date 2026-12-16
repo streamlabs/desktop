@@ -5,6 +5,7 @@
   "Paid": "支付",
   "All Tiers": "所有层级",
   "Patreon Audience": "Patreon 受众",
-  "Patreon requires a title of at least %{value} characters": "Patreon requires a title of at least %{value} characters",
-  "Patreon requires a description of at least %{value} characters": "Patreon requires a description of at least %{value} characters"
+  "Patreon requires a title of at least %{value} characters": "Patreon 要求标题至少包含 %{value} 个字符",
+  "Patreon requires a description of at least %{value} characters": "Patreon 要求描述至少包含 %{value} 个字符",
+  "Error ending Patreon stream": "Error ending Patreon stream"
 }

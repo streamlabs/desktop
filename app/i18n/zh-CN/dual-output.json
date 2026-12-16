@@ -1,6 +1,6 @@
 {
-  "Toggle horizontal display": "Toggle horizontal display",
-  "Toggle vertical display": "Toggle vertical display",
+  "Toggle horizontal display": "切换水平显示",
+  "Toggle vertical display": "切换垂直显示",
   "Error stopping stream: default streams do not exist.": "停止流时出错：默认流不存在。",
-  "The stream key is missing for the %{display} output. Please configure your streaming settings.": "The stream key is missing for the %{display} output. Please configure your streaming settings."
+  "The stream key is missing for the %{display} output. Please configure your streaming settings.": "%{display} 输出缺少流密钥。请配置您的流媒体设置。"
 }

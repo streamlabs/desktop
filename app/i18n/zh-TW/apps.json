@@ -8,9 +8,9 @@
   "Uninstall": "解除安裝",
   "Other installed apps:": "其他已安裝的應用程式：",
   "Open": "開啟",
-  "Pin": "Pin",
-  "Unpin": "Unpin",
-  "Pinned Apps": "Pinned Apps",
-  "Pin up to %{count} apps to the navigation bar.": "Pin up to %{count} apps to the navigation bar.",
-  "You can pin up to %{count} apps. Unpin an app to pin this one.": "You can pin up to %{count} apps. Unpin an app to pin this one."
+  "Pin": "釘選",
+  "Unpin": "取消釘選",
+  "Pinned Apps": "已釘選的應用程式",
+  "Pin up to %{count} apps to the navigation bar.": "最多可將 %{count} 個應用程式釘選到導覽列。",
+  "You can pin up to %{count} apps. Unpin an app to pin this one.": "您最多可釘選 %{count} 個應用程式。請先取消釘選一個應用程式，才能釘選此應用程式。"
 }

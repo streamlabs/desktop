@@ -21,13 +21,13 @@
   "No triggers available.": "Nenhum gatilho disponível.",
   "Animation Settings": "Configurações de animação",
   "Real time alerts reacting to your in game events.": "Alertas em tempo real que reagem aos eventos do seu jogo.",
-  "Event Type": "Event Type",
-  "General Game Settings": "General Game Settings",
-  "Enable All": "Enable All",
-  "Disable All": "Disable All",
-  "Total Amount": "Total Amount",
-  "Level Range Type": "Level Range Type",
-  "Action Settings": "Action Settings",
-  "Text To Speech": "Text To Speech",
-  "Voice": "Voice"
+  "Event Type": "Tipo de evento",
+  "General Game Settings": "Configurações gerais do jogo",
+  "Enable All": "Ativar tudo",
+  "Disable All": "Desativar tudo",
+  "Total Amount": "Valor total",
+  "Level Range Type": "Tipo de intervalo de nível",
+  "Action Settings": "Configurações de ação",
+  "Text To Speech": "Texto para voz",
+  "Voice": "Voz"
 }

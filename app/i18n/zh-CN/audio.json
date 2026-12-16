@@ -45,5 +45,5 @@
   "Mic/Auxiliary Device 3": "麦克风/辅助设备 3",
   "Recording Audio Encoder": "录音音频编码器",
   "Enable Muted Notifications": "启用静音通知",
-  "Audio Track (Format FLV does not support multiple audio tracks per recording)": "Audio Track (Format FLV does not support multiple audio tracks per recording)"
+  "Audio Track (Format FLV does not support multiple audio tracks per recording)": "音轨（FLV 格式不支持每个录制文件包含多个音轨）"
 }

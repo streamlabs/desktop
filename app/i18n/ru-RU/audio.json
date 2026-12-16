@@ -45,5 +45,5 @@
   "Mic/Auxiliary Device 3": "Микрофон/дополнительное устройство 3",
   "Recording Audio Encoder": "Кодировщик записи аудио",
   "Enable Muted Notifications": "Включить уведомления без звука",
-  "Audio Track (Format FLV does not support multiple audio tracks per recording)": "Audio Track (Format FLV does not support multiple audio tracks per recording)"
+  "Audio Track (Format FLV does not support multiple audio tracks per recording)": "Аудиодорожка (формат FLV не поддерживает несколько аудиодорожек в одной записи)"
 }
