@@ -414,9 +414,8 @@ export class AppService extends StatefulService<IAppState> {
       // There are two exceptions that do not close the child window during this process
       // 1. ManageSceneCollections - accesses loading mode often and often performs
       // multiple loading operations during the window's lifecycle
-      // 2. Stream Settings - enabling custom rtmp here disables dual output which
-      // triggers loading mode, but they will want to configure settings here
-      // immediately after doing so
+      // 2. Stream Settings - an unsupported custom ingest can disable Dual Output.
+      // Keep Stream Settings open so users can finish configuring the ingest.
       const childWindow = this.windowsService.state.child;
       const isManageSceneCollections = childWindow.componentName === 'ManageSceneCollections';
       const isStreamSettings =

@@ -116,7 +116,7 @@ function StartStreamingButton(p: { disabled?: boolean }) {
     } else {
       // OBS does not refuse a blank stream key, so an unprotected stream would go live without one.
       // Validate that the stream key exists in unprotected mode.
-      if (!protectedModeEnabled && !SettingsService.views.values.Stream.key) {
+      if (!protectedModeEnabled && !isDualOutputMode && !SettingsService.views.values.Stream.key) {
         await remote.dialog.showMessageBox(remote.getCurrentWindow(), {
           title: $t('Streaming Error'),
           type: 'error',
@@ -187,6 +187,7 @@ function StartStreamingButton(p: { disabled?: boolean }) {
     isMultiplatformMode,
     updateStreamInfoOnLive,
     isTwitchUnprotectedStream,
+    protectedModeEnabled,
   ]);
 
   // Wrap the toggleStreaming function in a debounce to prevent multiple rapid clicks

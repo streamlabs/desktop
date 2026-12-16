@@ -36,7 +36,11 @@ export function useObsSettings(page?: TCategoryName) {
 /**
  * Renders generic inputs from OBS
  */
-export function ObsGenericSettingsForm(p: { type?: IObsFormType; page?: TCategoryName }) {
+export function ObsGenericSettingsForm(p: {
+  type?: IObsFormType;
+  page?: TCategoryName;
+  onChange?: (settings: ISettingsSubCategory[]) => void;
+}) {
   const { settingsFormData, saveSettings, setDisplay } = useObsSettings(p.page);
 
   // TODO: Comment in when switched to new API
@@ -45,11 +49,7 @@ export function ObsGenericSettingsForm(p: { type?: IObsFormType; page?: TCategor
   return (
     <>
       {showTabs && <Tabs onChange={setDisplay} />}
-      <ObsFormGroup
-        value={settingsFormData}
-        onChange={newSettings => saveSettings(newSettings)}
-        type={p?.type}
-      />
+      <ObsFormGroup value={settingsFormData} onChange={p.onChange ?? saveSettings} type={p?.type} />
     </>
   );
 }

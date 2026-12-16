@@ -234,6 +234,7 @@ export class AutoOptimizerService extends PersistentStatefulService<IAutoOptimiz
   openFromSettings(): TAutoOptimizerLaunchResult {
     if (this.state.stage !== 'idle') return 'busy';
     if (!this.userService.isLoggedIn) return 'not-logged-in';
+    if (this.streamingService.views.isCustomIngestDualOutput) return 'custom-ingest-dual-output';
     if (!this.streamingService.views.isIdle || this.streamingService.views.isReplayBufferActive) {
       return 'output-active';
     }
