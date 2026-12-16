@@ -5,7 +5,7 @@
   "Paid": "유료",
   "All Tiers": "모든 티어",
   "Patreon Audience": "Patreon 잠재고객",
-  "Patreon requires a title of at least %{value} characters": "Patreon requires a title of at least %{value} characters",
-  "Patreon requires a description of at least %{value} characters": "Patreon requires a description of at least %{value} characters",
+  "Patreon requires a title of at least %{value} characters": "Patreon은 최소 %{value}자의 제목이 필요해",
+  "Patreon requires a description of at least %{value} characters": "Patreon은 최소 %{value}자의 설명이 필요해",
   "Error ending Patreon stream": "Error ending Patreon stream"
 }
