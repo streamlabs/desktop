@@ -5,7 +5,7 @@
   "Paid": "Pago",
   "All Tiers": "Todos os Níveis",
   "Patreon Audience": "Público do Patreon",
-  "Patreon requires a title of at least %{value} characters": "Patreon requires a title of at least %{value} characters",
-  "Patreon requires a description of at least %{value} characters": "Patreon requires a description of at least %{value} characters",
+  "Patreon requires a title of at least %{value} characters": "O Patreon requer um título com pelo menos %{value} caracteres",
+  "Patreon requires a description of at least %{value} characters": "O Patreon requer uma descrição com pelo menos %{value} caracteres",
   "Error ending Patreon stream": "Error ending Patreon stream"
 }
