@@ -8,9 +8,9 @@
   "Uninstall": "Désinstaller",
   "Other installed apps:": "Autres applis installées :",
   "Open": "Ouvrir",
-  "Pin": "Pin",
-  "Unpin": "Unpin",
-  "Pinned Apps": "Pinned Apps",
-  "Pin up to %{count} apps to the navigation bar.": "Pin up to %{count} apps to the navigation bar.",
-  "You can pin up to %{count} apps. Unpin an app to pin this one.": "You can pin up to %{count} apps. Unpin an app to pin this one."
+  "Pin": "Épingler",
+  "Unpin": "Désépingler",
+  "Pinned Apps": "Applications épinglées",
+  "Pin up to %{count} apps to the navigation bar.": "Épingle jusqu'à %{count} applications dans la barre de navigation.",
+  "You can pin up to %{count} apps. Unpin an app to pin this one.": "Tu peux épingler jusqu'à %{count} applications. Détache une application pour épingler celle-ci."
 }
