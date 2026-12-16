@@ -32,7 +32,7 @@
   "Rename Folder": "Renommer le dossier",
   "Name Folder": "Nommer le dossier",
   "Failed to load scene collection.  A new one will be created instead.": "Échec du chargement de la collection de scènes.  Une nouvelle scène sera créée.",
-  "This scene collection could not be upgraded. To prevent data loss, changes to it will not be saved until it can be loaded completely.": "This scene collection could not be upgraded. To prevent data loss, changes to it will not be saved until it can be loaded completely.",
+  "This scene collection could not be upgraded. To prevent data loss, changes to it will not be saved until it can be loaded completely.": "Cette collection de scènes n'a pas pu être mise à niveau. Pour éviter toute perte de données, les modifications ne seront pas enregistrées tant qu'elle ne pourra pas être chargée complètement.",
   "New Scene": "Nouvelle scène",
   "Projector": "Projecteur",
   "Your Scene Collections:": "Votre collection de scènes:",
