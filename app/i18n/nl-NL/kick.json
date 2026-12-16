@@ -11,7 +11,7 @@
   "Put in 2FA": "Zet 2FA aan",
   "After 2FA, the stream key has been generated and will be available for Streamlabs Desktop for that channel. You should now be able to go live on Kick.": "Na 2FA is de stream-sleutel gegenereerd en beschikbaar voor Streamlabs Desktop voor dat kanaal. Je zou nu live moeten kunnen gaan op Kick.",
   "Stream Shift Error: Kick is not live": "Stream Shift fout: Kick is niet live",
-  "Failed to start stream on Kick.": "Failed to start stream on Kick.",
-  "Permissions to generate stream key for Kick are missing. In order to go live on Kick, you must first generate a stream key on Kick to be available for Streamlabs Desktop. Please follow these steps:": "Permissions to generate stream key for Kick are missing. In order to go live on Kick, you must first generate a stream key on Kick to be available for Streamlabs Desktop. Please follow these steps:",
+  "Failed to start stream on Kick.": "Het starten van de stream op Kick is mislukt.",
+  "Permissions to generate stream key for Kick are missing. In order to go live on Kick, you must first generate a stream key on Kick to be available for Streamlabs Desktop. Please follow these steps:": "Machtigingen om een stream-sleutel voor Kick te genereren ontbreken. Om live te gaan op Kick, moet je eerst een stream-sleutel genereren op Kick zodat deze beschikbaar is voor Streamlabs Desktop. Volg deze stappen:",
   "Error ending Kick stream": "Error ending Kick stream"
 }
