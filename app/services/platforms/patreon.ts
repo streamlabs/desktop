@@ -8,7 +8,7 @@ import {
   IPlatformRequest,
   IPlatformService,
   IPlatformState,
-  TLiveDockFeature,
+  TMultichatFeature,
   TPlatformCapability,
 } from '.';
 import { TDisplayType } from 'services/settings-v2';
@@ -17,6 +17,7 @@ import { IVideo } from 'obs-studio-node';
 import { TOutputOrientation } from 'services/restream';
 import { throwStreamError } from 'services/streaming/stream-error';
 import { capitalize } from 'lodash';
+import { $t } from 'services/i18n';
 
 export interface IPatreonStartStreamOptions {
   title: string;
@@ -120,7 +121,7 @@ export class PatreonService
   readonly platform = 'patreon';
   readonly displayName = 'Patreon';
   readonly capabilities = new Set<TPlatformCapability>(['title', 'description']);
-  readonly liveDockFeatures = new Set<TLiveDockFeature>(['view-stream']);
+  readonly multichatFeatures = new Set<TMultichatFeature>(['view-stream']);
 
   authWindowOptions: Electron.BrowserWindowConstructorOptions = {
     width: 600,
@@ -150,7 +151,7 @@ export class PatreonService
     return `https://www.patreon.com/${this.state.channelName}/events/${this.state.broadcastId}`;
   }
 
-  get liveDockEnabled(): boolean {
+  get multichatEnabled(): boolean {
     return true;
   }
 
@@ -195,11 +196,20 @@ export class PatreonService
   }
 
   async afterStopStream(): Promise<void> {
-    await this.endStream(this.state.broadcastId);
-    this.SET_BROADCAST_ID('');
+    const id = this.state.broadcastId;
+
+    try {
+      if (!!this.state.broadcastId && !this.streamingService.views.isSwitchingStream) {
+        await this.endStream(id);
+      }
+      this.SET_BROADCAST_ID('');
+    } catch (e: unknown) {
+      console.error('Error ending Patreon stream: ', e);
+      this.postNotification($t('Error ending Patreon stream'));
+    }
   }
 
-  // TODO: Confirm after mobile implementation
+  // TODO: Patreon is not compatible with stream shift
   async setupStreamShiftStream(goLiveSettings: IGoLiveSettings): Promise<void> {
     const settings = goLiveSettings.streamShiftSettings;
 

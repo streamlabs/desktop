@@ -164,14 +164,15 @@ export const ActionRegistry = () =>
         props,
       }: ActionProcessPayload) => {
         if (!conditionsMet) return;
-        for (const c of conditions) {
+        // OR-ed triggers of the same type (e.g. "Any donation" and "Donation >= 10") are one event.
+        for (const type of new Set(conditions.map(c => c.type))) {
           if (props?.simulating) {
-            context.sendSimulationBark(c.type);
+            context.sendSimulationBark(type);
           } else {
-            const template = getInstruction(c.type);
+            const template = getInstruction(type);
             if (!template) continue;
             const instruction = interpolateInstruction(template, state);
-            console.log('[AutomationsEngine] co-host.comment', { condition: c.type, instruction });
+            console.log('[AutomationsEngine] co-host.comment', { condition: type, instruction });
             context.sendInstruction(instruction);
           }
         }
@@ -186,7 +187,7 @@ export const ActionRegistry = () =>
         instruction: new Properties.Text({ label: $t('Instruction') }),
       },
       process: async ({ conditionsMet, props, context }: ActionProcessPayload) => {
-        if (!conditionsMet || !props?.instruction || props?.simulating) return;
+        if (!conditionsMet || !props?.instruction) return;
         console.log('[AutomationsEngine] co-host.instruction', { instruction: props.instruction });
         context.sendInstruction(props.instruction);
       },

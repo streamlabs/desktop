@@ -12,7 +12,7 @@
   "Chroma Key": "Klucz chroma",
   "Video Delay (Async)": "Opóźnienie wideo (Asynchroniczne)",
   "Noise Suppression": "Tłumienie szumów",
-  "NVIDIA Audio Effects": "NVIDIA Audio Effects",
+  "NVIDIA Audio Effects": "Efekty dźwiękowe NVIDIA",
   "Noise Gate": "Bramka szumów",
   "Compressor": "Kompresor",
   "VST 2.x Plugin": "Wtyczka VST 2.x",
@@ -28,9 +28,9 @@
   "Shader": "Shader",
   "HDR Tone Mapping (Override)": "Mapowanie tonów HDR (nadpisywanie)",
   "NVIDIA Background Removal": "Usuwanie tła NVIDIA",
-  "NVIDIA Blur Filter": "NVIDIA Blur Filter",
-  "NVIDIA Background Blur Filter": "NVIDIA Background Blur Filter",
-  "Luma Key": "Luma Key",
+  "NVIDIA Blur Filter": "Filtr rozmycia NVIDIA",
+  "NVIDIA Background Blur Filter": "Filtr rozmycia tła NVIDIA",
+  "Luma Key": "Kluczowanie jasności",
   "No settings are available for this filter": "Dla tego filtru nie są dostępne ustawienia",
   "Visual Presets": "Wizualne ustawienia wstępne",
   "None": "Brak",
@@ -86,6 +86,6 @@
   "Close Threshold": "Zamknij próg",
   "Presets": "Ustawienia wstępne",
   "Detection": "Wykrywanie",
-  "Upward Compressor": "Upward Compressor",
-  "3-Band Equalizer": "3-Band Equalizer"
+  "Upward Compressor": "Kompresor w górę",
+  "3-Band Equalizer": "3-pasmowy korektor"
 }

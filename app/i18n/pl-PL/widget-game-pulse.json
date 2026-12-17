@@ -21,13 +21,13 @@
   "No triggers available.": "Brak dostępnych wyzwalaczy.",
   "Animation Settings": "Ustawienia animacji",
   "Real time alerts reacting to your in game events.": "Powiadomienia w czasie rzeczywistym reagujące na wydarzenia w grze.",
-  "Event Type": "Event Type",
-  "General Game Settings": "General Game Settings",
-  "Enable All": "Enable All",
-  "Disable All": "Disable All",
-  "Total Amount": "Total Amount",
-  "Level Range Type": "Level Range Type",
-  "Action Settings": "Action Settings",
-  "Text To Speech": "Text To Speech",
-  "Voice": "Voice"
+  "Event Type": "Typ wydarzenia",
+  "General Game Settings": "Ogólne ustawienia gry",
+  "Enable All": "Włącz wszystko",
+  "Disable All": "Wyłącz wszystko",
+  "Total Amount": "Całkowita suma",
+  "Level Range Type": "Typ zakresu poziomów",
+  "Action Settings": "Ustawienia działania",
+  "Text To Speech": "Konwersja tekstu na mowę (TTS)",
+  "Voice": "Głos"
 }

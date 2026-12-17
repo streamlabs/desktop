@@ -5,6 +5,7 @@
   "Paid": "支払い済み",
   "All Tiers": "すべてのティア",
   "Patreon Audience": "Patreon オーディエンス",
-  "Patreon requires a title of at least %{value} characters": "Patreon requires a title of at least %{value} characters",
-  "Patreon requires a description of at least %{value} characters": "Patreon requires a description of at least %{value} characters"
+  "Patreon requires a title of at least %{value} characters": "Patreon では少なくとも %{value} 文字のタイトルが必要です",
+  "Patreon requires a description of at least %{value} characters": "Patreon では少なくとも %{value} 文字の説明が必要です",
+  "Error ending Patreon stream": "Error ending Patreon stream"
 }

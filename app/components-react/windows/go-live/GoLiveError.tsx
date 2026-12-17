@@ -86,6 +86,7 @@ export default function GoLiveError() {
       case 'FACEBOOK_STREAMING_DISABLED':
         return renderFacebookNotEligibleForStreamingError();
       case 'KICK_SCOPE_OUTDATED':
+      case 'X_SCOPE_OUTDATED':
         return renderRemergeError(error);
       case 'KICK_START_STREAM_FAILED':
         return handlePlatformRequestError(error, $t('Failed to start stream on Kick.'));

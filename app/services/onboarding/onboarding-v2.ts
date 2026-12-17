@@ -4,6 +4,8 @@ import * as remote from '@electron/remote';
 import { Inject, Service } from 'services/core';
 import {
   AppService,
+  DismissablesService,
+  MacPermissionsService,
   ObsImporterService,
   RecordingModeService,
   SceneCollectionsService,
@@ -11,9 +13,12 @@ import {
   UserService,
   WindowsService,
 } from 'app-services';
+import { EDismissable } from 'services/dismissables';
 import Utils from '../utils';
+import { OS } from 'util/operating-systems';
 
 export enum EOnboardingSteps {
+  MacPermissions = 'MacPermissions',
   Splash = 'Splash',
   Login = 'Login',
   RecordingLogin = 'RecordingLogin',
@@ -136,6 +141,8 @@ class OnboardingPath {
   /**
    * flows
    *
+   * On macOS, every flow starts with Mac Permissions if mic or webcam access is not yet granted
+   *
    * Free User
    * Login Splash -> Login Select -> Connect More Platforms (if <2 platforms) -> OBS Import (if obs installed) -> Ultra Upsell -> Setup Devices -> Themes
    *
@@ -179,6 +186,11 @@ class OnboardingPath {
     }
 
     const fromCurrentStep = {
+      [EOnboardingSteps.MacPermissions]: () => ({
+        name: EOnboardingSteps.Splash,
+        isSkippable: false,
+        isClosable: false,
+      }),
       [EOnboardingSteps.Splash]: () => {
         return advanceToConnectMoreOr(() => ({
           name: modifiers.recordingMode ? EOnboardingSteps.RecordingLogin : EOnboardingSteps.Login,
@@ -258,6 +270,8 @@ export class OnboardingV2Service extends Service {
   @Inject() private usageStatisticsService: UsageStatisticsService;
   @Inject() private appService: AppService;
   @Inject() private windowsService: WindowsService;
+  @Inject() private dismissablesService: DismissablesService;
+  @Inject() private macPermissionsService: MacPermissionsService;
 
   state = OnboardingServiceState.inject();
 
@@ -313,13 +327,22 @@ export class OnboardingV2Service extends Service {
   showOnboardingIfNecessary() {
     if (Utils.env.SLD_TESTS_SKIP_ONBOARDING) {
       this.appService.setOnboarded(true);
+      this.dismissDockLayoutsAnnouncement();
       return;
     }
     if (!Utils.env.SLD_FORCE_ONBOARDING_STEP && localStorage.getItem(this.localStorageKey)) {
       return;
     }
     this.appService.setOnboarded(true);
+    this.dismissDockLayoutsAnnouncement();
     this.showOnboarding();
+  }
+
+  /**
+   * Fresh installs start on the new dock layout, so there is nothing new to announce.
+   */
+  private dismissDockLayoutsAnnouncement() {
+    this.dismissablesService.dismiss(EDismissable.DockLayouts);
   }
 
   showOnboarding() {
@@ -342,10 +365,18 @@ export class OnboardingV2Service extends Service {
       console.log('Starting onboarding flow');
     }
 
-    this.initalizeView({
-      startingStep: { name: EOnboardingSteps.Splash, isSkippable: false, isClosable: false },
-      isSingleton: false,
-    });
+    // Skippable because a denied permission can only be granted again from System Settings
+    const startingStep = this.needsMacPermissions
+      ? { name: EOnboardingSteps.MacPermissions, isSkippable: true, isClosable: false }
+      : { name: EOnboardingSteps.Splash, isSkippable: false, isClosable: false };
+
+    this.initalizeView({ startingStep, isSingleton: false });
+  }
+
+  private get needsMacPermissions() {
+    if (process.platform !== OS.Mac) return false;
+    const { micPermission, webcamPermission } = this.macPermissionsService.getPermissionsStatus();
+    return !micPermission || !webcamPermission;
   }
 
   showLogin() {

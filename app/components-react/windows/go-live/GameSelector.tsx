@@ -31,8 +31,12 @@ export default function GameSelector(p: TProps) {
   const isTwitch = platform === 'twitch';
   const isTikTok = platform === 'tiktok';
   const isKick = platform === 'kick';
+  const isTwitter = platform === 'twitter';
 
   switch (platform) {
+    case 'twitter':
+      selectedGameName = Services.TwitterPlatformService.state.gameName || selectedGameId;
+      break;
     case 'twitch':
       selectedGameName = Services.TwitchService.state.settings.game;
       selectedGameId = Services.TwitchService.state.settings.gameId;
@@ -68,11 +72,16 @@ export default function GameSelector(p: TProps) {
   const hasSearched = useRef(false);
 
   function fetchGames(query: string): Promise<IGame[]> {
+    // For X, await the action to prevent race conditions with the search results
+    if (isTwitter) return Services.TwitterPlatformService.actions.return.searchGames(query);
     return platformService.searchGames(query);
   }
 
   useEffect(() => {
     loadImageForSelectedGame();
+    // X lists its default categories before anything is typed
+    // Only run this once to pull the list of categories to display initially
+    if (isTwitter) onSearch('');
   }, []);
 
   async function loadImageForSelectedGame() {
@@ -90,11 +99,11 @@ export default function GameSelector(p: TProps) {
   }
 
   async function onSearch(searchString: string) {
-    if (searchString.length < 2 && platform !== 'tiktok') return;
+    if (searchString.length < 2 && platform !== 'tiktok' && !isTwitter) return;
     hasSearched.current = true;
     const games =
       (await fetchGames(searchString))?.map(g => ({
-        value: ['tiktok', 'kick', 'twitch'].includes(platform) ? g.id : g.name,
+        value: ['tiktok', 'kick', 'twitch', 'twitter'].includes(platform) ? g.id : g.name,
         label: g.name,
         image: g?.image,
       })) ?? [];
@@ -139,9 +148,25 @@ export default function GameSelector(p: TProps) {
       });
     }
 
+    if (isTwitter) {
+      // X's API requires the category id, but this component renders the name,
+      // so the service has to track both
+      Services.TwitterPlatformService.actions.setGameInfo({
+        gameId: game?.value ?? '',
+        gameName: game?.label ?? '',
+      });
+    }
+
     if (!game) return;
     p.onGameSelect?.({ id: game.value, name: game.label });
     setGames([game]);
+  }
+
+  // X's category is optional, so clearing it resets the service and brings the default list back
+  async function resetX() {
+    // Reset the X category to its default state to show all options
+    await Services.TwitterPlatformService.actions.return.setGameInfo({ gameId: '', gameName: '' });
+    onSearch('');
   }
 
   const label = {
@@ -149,6 +174,7 @@ export default function GameSelector(p: TProps) {
     facebook: $t('Facebook Game'),
     tiktok: $t('TikTok Category'),
     kick: $t('Kick Category'),
+    twitter: $t('X (Twitter) Category'),
   }[platform as string];
 
   const filterOption = (input: string, option?: { label: string; value: string }) => {
@@ -168,7 +194,10 @@ export default function GameSelector(p: TProps) {
       name={`${p.platform}Game`}
       value={selectedGameId}
       extra={p.extra}
-      onChange={p.onChange}
+      onChange={value => {
+        p.onChange?.(value);
+        if (isTwitter && !value) resetX();
+      }}
       placeholder={$t('Start typing to search')}
       options={games}
       showSearch

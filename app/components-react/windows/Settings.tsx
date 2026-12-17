@@ -230,7 +230,8 @@ export default function Settings() {
               {isLoggedIn && <span>{username}</span>}
             </div>
           </Scrollable>
-          <Scrollable className={styles.settingsContainer} snapToWindowEdge>
+          {/* pollLayout: settings pages host antd Tabs, see Scrollable */}
+          <Scrollable className={styles.settingsContainer} snapToWindowEdge pollLayout>
             <div className={styles.settingsContent}>
               <SearchablePages
                 onSearchCompleted={handleSearchCompleted}

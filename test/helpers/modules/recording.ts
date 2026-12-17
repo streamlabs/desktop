@@ -1,4 +1,7 @@
 import { click, clickWhenDisplayed, focusMain, waitForDisplayed } from './core';
+import { setTemporaryRecordingPath } from './settings/settings';
+import { sleep } from '../sleep';
+import { showPage } from './navigation';
 
 export async function startRecording() {
   await click('.record-button');
@@ -20,4 +23,29 @@ export async function openRecordingHistoryFromNotification() {
     timeout: 20000,
   });
   await waitForDisplayed('h1=Recordings', { timeout: 10000 });
+}
+
+/**
+ * Record a short clip into a temporary folder and open the Recordings page,
+ * ready for the upload actions.
+ */
+export async function recordClip() {
+  await setTemporaryRecordingPath(false);
+  await focusMain();
+  await startRecording();
+  await sleep(2000);
+  await stopRecording();
+
+  await showPage('Recordings');
+  await waitForDisplayed('[data-test=filename]', { timeout: 15000 });
+}
+
+/**
+ * Open the upload form for the first recording from its platform action.
+ * @param platform - the platform icon to click
+ * @param formName - the data-name of the form inside the popup
+ */
+export async function showUploadForm(platform: 'youtube' | 'x-twitter', formName: string) {
+  await click(`i.icon-${platform}`);
+  await waitForDisplayed(`[data-role="form"][data-name="${formName}"]`, { timeout: 15000 });
 }

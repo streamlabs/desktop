@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { Button, Switch, Tooltip, Spin, Popconfirm, Select, Dropdown, Menu, Tag } from 'antd';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Button, Switch, Tooltip, Spin, Popconfirm, Dropdown, Menu, Tag } from 'antd';
 import { ModalLayout } from 'components-react/shared/ModalLayout';
 import Spinner from 'components-react/shared/Spinner';
+import { CategoryListInput } from 'components-react/shared/inputs';
 import { useVuex } from 'components-react/hooks';
 import { useAgentAppInstalled } from 'components-react/hooks/useAgentAppInstalled';
+import { useVisionFeatureToggles } from 'components-react/hooks/useVisionFeatureToggles';
 import { Services } from 'components-react/service-provider';
 import { $t } from 'services/i18n';
 import { Conditions } from 'services/stream-avatar/engine/conditions';
@@ -16,16 +18,17 @@ import AutomationEditor from './AutomationEditor';
 import AutomationsEmptyState from './AutomationsEmptyState';
 import AutomationTemplates from './AutomationTemplates';
 import { AutomationsAnalytics } from './automations-analytics';
-import UltraIcon from 'components-react/shared/UltraIcon';
-import { conditionLabel, conditionGame, summarizeActions, GAME_OPTIONS } from './automations-utils';
 import {
-  checkEnableLimit,
-  enabledUsage,
-  upgrade,
-  ULTRA_PLUS_TIER,
-  AUTOMATION_LIMITS,
-} from './automations-limits';
+  buildSceneSourceNames,
+  conditionLabel,
+  conditionGame,
+  summarizeActions,
+  triggerSourceCategories,
+} from './automations-utils';
+import { checkEnableLimit, enabledUsage } from './automations-limits';
+import UsageMeter from './UsageMeter';
 import styles from './EditAutomations.m.less';
+import Callout from 'components-react/shared/Callout';
 
 export default function EditAutomations() {
   const {
@@ -35,19 +38,26 @@ export default function EditAutomations() {
     SourcesService,
     DismissablesService,
   } = Services;
-  const { automations, loaded, error, scenes, sources } = useVuex(() => ({
+  const { automations, loaded, error, scenes, sources, sceneSources } = useVuex(() => ({
     automations: AutomationsService.state.automations,
     loaded: AutomationsService.state.loaded,
     error: AutomationsService.state.error,
     scenes: ScenesService.views.scenes.map(s => ({ id: s.id, name: s.name })),
     sources: SourcesService.views.sources.map(s => ({ id: s.sourceId, name: s.name })),
+    sceneSources: buildSceneSourceNames(ScenesService.views.scenes),
   }));
   const { isInstalled: isAgentInstalled, isEnabled: isAgentEnabled } = useAgentAppInstalled();
+  const { toggles, setFeature } = useVisionFeatureToggles((feature, checked) => {
+    if (feature === 'automations') AutomationsAnalytics.automationsToggled(checked);
+  });
+  const automationsOn = toggles.automations;
 
   const [editingAutomation, setEditingAutomation] = useState<TAutomationExport | null>(null);
   const [creating, setCreating] = useState(false);
   const [showPreMade, setShowPreMade] = useState(false);
   const [filterGame, setFilterGame] = useState('');
+  // CategoryListInput is memoised on its props, so keep the categories array stable.
+  const sourceCategories = useMemo(() => triggerSourceCategories(), []);
   const [simulatingId, setSimulatingId] = useState<number | null>(null);
   const [showWelcome, setShowWelcome] = useState<boolean | null>(null);
 
@@ -193,20 +203,55 @@ export default function EditAutomations() {
             {$t('Automatically trigger on stream effects in response to gameplay events.')}
           </p>
         </div>
-        {loaded && <UsageMeter count={usage.count} max={usage.max} tier={usage.tier} />}
+        <div className={styles.headerRight}>
+          <label className={styles.automationsToggle}>
+            <span>{$t('Run automations')}</span>
+            <Switch
+              size="small"
+              checked={automationsOn}
+              onChange={checked => setFeature('automations', checked)}
+            />
+          </label>
+          {loaded && <UsageMeter count={usage.count} max={usage.max} tier={usage.tier} />}
+        </div>
       </div>
+
+      {!automationsOn && (
+        <Callout
+          className={styles.automationsOffCallout}
+          type="warning"
+          size="small"
+          title={$t('Automations are turned off.')}
+          message={
+            <div className={styles.automationsOffCalloutContent}>
+              <span>{$t('Automations will not run until you turn them back on.')}</span>
+              <Button size="small" type="primary" onClick={() => setFeature('automations', true)}>
+                {$t('Turn On')}
+              </Button>
+            </div>
+          }
+        />
+      )}
 
       <div className={styles.filterBar}>
         <div className={styles.filterSection}>
           {automations.length > 0 && (
             <>
               <span className={styles.filterLabel}>{$t('Filter by')}</span>
-              <Select
-                value={filterGame}
-                onChange={val => setFilterGame(val)}
-                options={[{ label: $t('All game automations'), value: '' }, ...GAME_OPTIONS]}
-                style={{ width: 200 }}
-              />
+              <div style={{ width: 200 }}>
+                <CategoryListInput
+                  nowrap
+                  allowClear
+                  value={filterGame || undefined}
+                  // Clearing the field sends undefined, which means no filter.
+                  onChange={val => setFilterGame(val ?? '')}
+                  categories={sourceCategories}
+                  searchPlaceholder={$t('Search all trigger sources')}
+                  placeholder={$t('All automations')}
+                  // The field is narrower than the search results (label + category) need.
+                  dropdownMatchSelectWidth={320}
+                />
+              </div>
             </>
           )}
         </div>
@@ -254,6 +299,7 @@ export default function EditAutomations() {
                 issues={validateAutomation(automation, {
                   scenes,
                   sources,
+                  ...sceneSources,
                   agentAppReady: isAgentInstalled && isAgentEnabled,
                 })}
                 simulating={simulatingId === automation.id}
@@ -268,51 +314,6 @@ export default function EditAutomations() {
         </table>
       )}
     </ModalLayout>
-  );
-}
-
-function UsageMeter(p: { count: number; max: number; tier: string }) {
-  const pct = p.max > 0 ? Math.min(100, Math.round((p.count / p.max) * 100)) : 0;
-  const atCap = p.count >= p.max;
-  const atTopTier = p.tier === ULTRA_PLUS_TIER;
-
-  return (
-    <div className={styles.usageMeter}>
-      <div className={styles.usageRow}>
-        <span className={styles.usageText}>
-          {$t('%{count}/%{max} automations used', { count: p.count, max: p.max })}
-        </span>
-        <Tooltip
-          title={$t(
-            'Free includes %{free} enabled automations, Ultra %{ultra}, and Ultra+ %{ultraPlus}.',
-            {
-              free: AUTOMATION_LIMITS.free,
-              ultra: AUTOMATION_LIMITS.ultra,
-              ultraPlus: AUTOMATION_LIMITS[ULTRA_PLUS_TIER],
-            },
-          )}
-        >
-          <i className={`icon-information ${styles.usageInfo}`} />
-        </Tooltip>
-        <div className={styles.usageTrack}>
-          <div className={styles.usageFill} style={{ width: `${pct}%` }} />
-        </div>
-      </div>
-
-      {atCap && !atTopTier && (
-        <span className={styles.upgradeLink} onClick={() => upgrade(p.tier, 'header')}>
-          <UltraIcon type="badge" />
-          <span className={styles.upgradeText}>
-            {p.tier === 'ultra'
-              ? $t('Upgrade to Ultra+ to unlock more')
-              : $t('Upgrade to Ultra to unlock more')}
-          </span>
-        </span>
-      )}
-      {atCap && atTopTier && (
-        <span className={styles.atCapNote}>{$t('Maximum automations reached')}</span>
-      )}
-    </div>
   );
 }
 

@@ -8,9 +8,9 @@
   "Uninstall": "アンインストール",
   "Other installed apps:": "その他のインストール済みのアプリ：",
   "Open": "開く",
-  "Pin": "Pin",
-  "Unpin": "Unpin",
-  "Pinned Apps": "Pinned Apps",
-  "Pin up to %{count} apps to the navigation bar.": "Pin up to %{count} apps to the navigation bar.",
-  "You can pin up to %{count} apps. Unpin an app to pin this one.": "You can pin up to %{count} apps. Unpin an app to pin this one."
+  "Pin": "ピン留めする",
+  "Unpin": "ピン留めを外す",
+  "Pinned Apps": "ピン留めされたアプリ",
+  "Pin up to %{count} apps to the navigation bar.": "ナビゲーションバーに最大 %{count} 個のアプリをピン留めできます。",
+  "You can pin up to %{count} apps. Unpin an app to pin this one.": "最大 %{count} 個のアプリをピン留めできます。このアプリをピン留めするには、別のアプリのピン留めを外してください。"
 }

@@ -1,9 +1,9 @@
 {
-  "Allow this action?": "Allow this action?",
-  "Your avatar wants to: %{action}": "Your avatar wants to: %{action}",
-  "Your avatar is asking permission for something you requested by voice.": "Your avatar is asking permission for something you requested by voice.",
-  "This cannot be undone.": "This cannot be undone.",
-  "Allow once": "Allow once",
-  "Always allow": "Always allow",
-  "Deny": "Deny"
+  "Allow this action?": "Autoriser cette action ?",
+  "Your avatar wants to: %{action}": "Ton avatar veut : %{action}",
+  "Your avatar is asking permission for something you requested by voice.": "Ton avatar demande la permission pour quelque chose que tu as demandé par la voix.",
+  "This cannot be undone.": "Cette action est irréversible.",
+  "Allow once": "Autoriser une fois",
+  "Always allow": "Toujours autoriser",
+  "Deny": "Refuser"
 }

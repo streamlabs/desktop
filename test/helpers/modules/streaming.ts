@@ -226,13 +226,15 @@ export async function switchAdvancedMode() {
 }
 
 /**
- * Open liveDock and edit stream settings
+ * Open Multichat and edit stream settings
  */
 export async function updateChannelSettings(prefillData: TFormData) {
   // eslint-disable-next-line react-hooks/rules-of-hooks
   await useMainWindow(async () => {
-    await click('.live-dock'); // open LiveDock
-    await click('.icon-edit'); // click Edit
+    if (!(await isDisplayed('[data-testid=dock-edit-stream]'))) {
+      await click('[data-testid=dock-chevron-closed]'); // open Dock
+    }
+    await click('[data-testid=dock-edit-stream]'); // click Edit
     await focusChild();
     if (prefillData) await fillForm('editStreamForm', prefillData);
     await clickButton('Update');

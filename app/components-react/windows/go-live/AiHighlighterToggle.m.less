@@ -21,7 +21,29 @@
 
 .toggle-label {
   font-size: 16px;
+  line-height: 21px; // match the switch height so both share the same center line
   color: var(--title);
+}
+
+// Strip the antd Form.Item margin/min-height and the inline line-box strut so the
+// switch box is exactly its own height and centers against the label.
+.toggle-switch {
+  margin: 0 !important;
+  flex-shrink: 0;
+
+  :global(.ant-form-item-control-input) {
+    min-height: 0;
+  }
+
+  :global(.ant-form-item-control-input-content) {
+    display: flex;
+    align-items: center;
+    line-height: 0;
+  }
+
+  :global(.ant-switch) {
+    vertical-align: top;
+  }
 }
 
 .header {

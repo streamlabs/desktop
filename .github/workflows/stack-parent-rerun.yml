@@ -1,0 +1,98 @@
+name: 'Rerun Frontend Tests for Stack Parent'
+
+# Frontend tests only run on the top PR of a stack (see `stack-top` in tests.yml). When a
+# PR stacked on A is closed or retargeted, A may become the top of its stack, but A's last
+# run skipped the frontend tests and nothing else would re-trigger it. Rerun A's latest
+# tests.yml run: `stack-top` queries the open PRs live, so the rerun sees A as the top.
+#
+# This uses `pull_request_target` because `pull_request` workflows don't run for PRs with
+# merge conflicts, and a conflicting child is exactly the kind that gets closed or retargeted.
+# That trigger runs with a write-capable token, so this workflow must never check out or run
+# PR code: it only reads event metadata (passed through `env`, never interpolated into the
+# script) and calls the GitHub API. Keep it that way.
+
+on:
+  pull_request_target:
+    types: [closed, edited]
+
+permissions:
+  actions: write
+  contents: read
+  pull-requests: read
+
+jobs:
+  rerun-parent:
+    name: 'Rerun Parent PR Tests'
+    # Same-repo PRs only: forks get a read-only token and can't be stacked. `edited` fires for
+    # title/body edits too, so only react to a changed base branch.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action == 'closed' || github.event.changes.base != null)
+    runs-on: ubuntu-latest
+    steps:
+      - name: 'Rerun detected top PR CI'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          ACTION: ${{ github.event.action }}
+          CHILD_BASE: ${{ github.event.pull_request.base.ref }}
+          OLD_BASE: ${{ github.event.changes.base.ref.from }}
+        run: |
+          set -euo pipefail
+
+          if [ "$ACTION" = "closed" ]; then
+            PARENT_REF="$CHILD_BASE"
+          else
+            PARENT_REF="$OLD_BASE"
+          fi
+
+          # Find the open parent PR whose head branch the child was based on.
+          parent=$(gh api -X GET repos/$GH_REPO/pulls -f state=open -f head="$OWNER:$PARENT_REF" \
+            --jq '.[0] | select(. != null) | "\(.number) \(.head.sha)"')
+          if [ -z "$parent" ]; then
+            echo "No open PR with head branch $PARENT_REF; nothing to rerun."
+            exit 0
+          fi
+          read -r parent_pr parent_sha <<< "$parent"
+
+          # Still not the top if other open PRs are based on the parent.
+          # Same-repo children only, matching `stack-top` in tests.yml: this workflow ignores
+          # fork PR events, so a fork child must not keep the parent demoted.
+          remaining=$(gh api -X GET --paginate repos/$GH_REPO/pulls -f state=open -f base="$PARENT_REF" \
+            --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | .number')
+          if [ -n "$remaining" ]; then
+            echo "PR #$parent_pr still has open children ($(echo $remaining | tr '\n' ' ')); nothing to rerun."
+            exit 0
+          fi
+
+          # Fallback when there is no run to rerun, or GitHub rejects the rerun (runs can only be
+          # rerun for 30 days). A dispatched run isn't a pull_request event, so `stack-top`
+          # treats it as a top run, and the paths filter diffs the branch against the default
+          # branch, which covers every PR below it in the stack.
+          dispatch_fresh_run() {
+            echo "Dispatching a fresh tests.yml run on $PARENT_REF for PR #$parent_pr."
+            gh workflow run tests.yml --ref "$PARENT_REF"
+          }
+
+          run_id=$(gh run list --workflow tests.yml --branch "$PARENT_REF" --event pull_request \
+            --commit "$parent_sha" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -z "$run_id" ]; then
+            echo "No tests.yml run found for PR #$parent_pr at $parent_sha."
+            dispatch_fresh_run
+            exit 0
+          fi
+
+          # A run can only be rerun once it has finished. Cancel an in-progress one (it was
+          # evaluated while the child still existed) and wait for it to settle first.
+          status=$(gh run view "$run_id" --json status --jq .status)
+          if [ "$status" != "completed" ]; then
+            gh run cancel "$run_id" || true
+            gh run watch "$run_id" > /dev/null || true
+          fi
+
+          echo "Rerunning tests.yml run $run_id for PR #$parent_pr, now the top of its stack."
+          if ! gh run rerun "$run_id"; then
+            echo "Rerun of run $run_id was rejected."
+            dispatch_fresh_run
+          fi

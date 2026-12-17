@@ -78,14 +78,17 @@ export function useController<T>(ControllerCtx: Context<T>): NonNullable<T> {
   // Bind the controller's actions to the controller instance.
   useMemo(() => {
     // Fetch the action names from the prototype of the service instance.
-    const actionNames = Object.getOwnPropertyNames(Object.getPrototypeOf(controller));
+    const prototype = Object.getPrototypeOf(controller);
+    const actionNames = Object.getOwnPropertyNames(prototype);
     const actions: Record<string, any> = {};
 
     // Loop through the action names and bind them to the service instance.
     for (const actionName of actionNames) {
       // Skip the constructor and any non-function properties.
       if (actionName === 'constructor') continue;
-      if (!(controller as any)[actionName]?.bind) continue;
+      // Read the descriptor instead of the property so getters are not invoked here
+      const descriptor = Object.getOwnPropertyDescriptor(prototype, actionName);
+      if (typeof descriptor?.value !== 'function') continue;
       // Run initialize actions if they exist
       // TODO: index
       // @ts-ignore

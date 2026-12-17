@@ -9,7 +9,10 @@
   "Settings": "Impostazioni",
   "That name is already taken": "Questo nome è già in uso",
   "Search": "Cerca",
+  "Search %{category}": "Search %{category}",
+  "All categories": "All categories",
   "Searching...": "Ricerca in corso...",
+  "No matches": "No matches",
   "Language": "Lingua",
   "Duplicate": "Duplica",
   "Rename": "Rinomina",
@@ -79,7 +82,7 @@
   "OBSInit.NotSupportedError": "Impossibile inizializzare Streamlabs. I driver video potrebbero non essere aggiornati o Streamlabs Desktop potrebbe non essere supportato sul tuo sistema.",
   "Logged In": "Connesso",
   "Log Out": "Esci",
-  "%{platform} User": "%{platform} User",
+  "%{platform} User": "Utente %{platform}",
   "Layout Editor": "Editor layout",
   "Are you sure you want to import multiple files?": "Importare più file?",
   "Studio": "Studio",
@@ -153,7 +156,11 @@
   "Upgrade": "Esegui l’upgrade",
   "Edit Reactive Data": "Modifica dati reattivi",
   "Reactive Data Editor": "Editor dati reattivi",
-  "Destinations": "Destinations",
+  "Destinations": "Destinazioni",
   "Not enabled": "Non abilitato",
-  "Multichat": "Multichat"
+  "Multichat": "Multichat",
+  "Chat is not supported for your platform.": "Chat is not supported for your platform.",
+  "Log in to use chat.": "Log in to use chat.",
+  "Streamlabs Desktop requires a newer version of the Microsoft Visual C++ Redistributables than the one currently installed on your system. Version: ": "Streamlabs Desktop requires a newer version of the Microsoft Visual C++ Redistributables than the one currently installed on your system. Version: ",
+  "You will now be directed to the download page.": "You will now be directed to the download page."
 }

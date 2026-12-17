@@ -7,6 +7,7 @@ import { click, clickButton, focusChild, focusMain } from '../helpers/modules/co
 import { getApiClient } from '../helpers/api-client';
 import { ScenesService } from 'services/api/external-api/scenes/scenes';
 import { TransitionsService } from 'services/api/external-api/transitions/transitions';
+import { sleep } from '../helpers/sleep';
 
 // Pass restartAppAfterEachTest to true to restart the app after each test.
 // This will trigger a shutdown of the transition/video service and will confirm
@@ -100,6 +101,8 @@ test('Changing connections', async t => {
   await dismissModal(t);
   await (await app.client.$('span=Connections')).click();
   await (await app.client.$('button=Add Connection')).click();
+  // Wait for the connection modal's appear animation to play
+  await sleep(500);
   await fillForm({
     fromSceneId: connectionBegin,
     transitionId: connectionTransition,

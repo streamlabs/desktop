@@ -1,9 +1,9 @@
 {
-  "Allow this action?": "Allow this action?",
-  "Your avatar wants to: %{action}": "Your avatar wants to: %{action}",
-  "Your avatar is asking permission for something you requested by voice.": "Your avatar is asking permission for something you requested by voice.",
-  "This cannot be undone.": "This cannot be undone.",
-  "Allow once": "Allow once",
-  "Always allow": "Always allow",
-  "Deny": "Deny"
+  "Allow this action?": "Bu işleme izin verilsin mi?",
+  "Your avatar wants to: %{action}": "Avatarınız şunu istiyor: %{action}",
+  "Your avatar is asking permission for something you requested by voice.": "Avatarınız, sesli olarak talep ettiğiniz bir şey için izin istiyor.",
+  "This cannot be undone.": "Bu işlem geri alınamaz.",
+  "Allow once": "Bir kez izin ver",
+  "Always allow": "Her zaman izin ver",
+  "Deny": "Reddet"
 }

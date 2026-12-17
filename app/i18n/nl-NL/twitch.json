@@ -14,7 +14,8 @@
   "Import your scenes and sources from Twitch Studio.": "Importeer je scènes en bronnen vanuit Twitch Studio.",
   "Importing from Twitch Studio is an experimental feature under active development. Some source types are unable to be imported, and not all settings will be carried over.": "Importeren vanuit Twitch Studio is een experimentele functie die in actieve ontwikkeling is. Sommige brontypes kunnen niet worden geïmporteerd en niet alle instellingen worden overgenomen.",
   "Stream Shift Error: Twitch is not live": "Stream Shift fout: Twitch is niet live",
-  "Importing Your Existing Settings From Twitch Studio": "Importing Your Existing Settings From Twitch Studio",
-  "Enhanced broadcasting is not available for live output editing": "Enhanced broadcasting is not available for live output editing",
-  "Twitch title limited to %{value} characters": "Twitch title limited to %{value} characters"
+  "Importing Your Existing Settings From Twitch Studio": "Je bestaande instellingen importeren uit Twitch Studio",
+  "Enhanced broadcasting is not available for live output editing": "Verbeterde broadcasting is niet beschikbaar voor live output-bewerking",
+  "Twitch title limited to %{value} characters": "Twitch-titel beperkt tot %{value} tekens",
+  "Rescale Output (%{resolution}) is not used with enhanced broadcasting. Twitch chooses the stream resolutions based on the Output (Scaled) Resolution in Settings > Video.": "Rescale Output (%{resolution}) is not used with enhanced broadcasting. Twitch chooses the stream resolutions based on the Output (Scaled) Resolution in Settings > Video."
 }

@@ -1,3 +1,4 @@
+export { MacPermissions } from './MacPermissions';
 export { Splash } from './Splash';
 export { Login } from './Login';
 export { RecordingLogin } from './RecordingLogin';

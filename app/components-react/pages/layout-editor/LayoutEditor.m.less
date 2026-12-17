@@ -2,40 +2,51 @@
 
 .top-bar {
   position: relative;
-  height: 64px;
   width: 100%;
-  padding: 8px;
+  height: 64px;
   display: flex;
   align-items: center;
   background-color: var(--section);
 
-  button {
+  &:global(.ant-form) {
+    padding: 8px;
+  }
+
+  & > *:last-child {
     margin-left: auto;
-    margin-right: 16px;
+    margin-right: 8px;
   }
 
-  .arrow {
-    transform: scaleX(-1);
-    height: 12px;
-    width: auto;
-    position: relative;
-    top: 4px;
+  .layout-select {
+    &:global(.ant-form-item) {
+      margin-bottom: 0px;
+    }
+
+    & :global(.ant-form-item-label) {
+      min-width: max-content;
+    }
+
+    & :global(.ant-form-item-control) {
+      width: 150px;
+    }
   }
 
-  .remove-button {
-    height: 32px;
+  .icon-button {
     width: 32px;
-    margin-left: 2px;
+    height: 32px;
+    margin-left: 16px;
   }
 }
 
 .editor-container {
   height: calc(100% - 64px);
+  margin-right: 32px;
   display: flex;
+  gap: 32px;
 }
 
 .side-bar {
-  width: 200px;
+  width: 192px;
   height: 100%;
   position: relative;
   display: flex;
@@ -59,6 +70,7 @@
 
   height: 40px;
   margin: 8px;
+  margin-right: 16px;
   background-color: var(--border);
   display: flex;
   justify-content: space-between;
@@ -120,12 +132,10 @@
 
 .template-container {
   position: relative;
-  margin: 32px;
-  flex-grow: 1;
-  box-sizing: content-box;
+  margin: 32px 0;
+  flex: 1;
   display: grid;
-  grid-column-gap: 8px;
-  grid-row-gap: 8px;
+  gap: 8px;
 }
 
 .placement-zone {
@@ -166,75 +176,175 @@
   box-shadow: 0 0 50px rgba(255, 255, 255, 0.2) inset;
 }
 
-// layout templates
+// dock
 
-.template-container.default {
-  grid-template-columns: 33% 34% 33%;
-  grid-template-rows: 40% 20% 40%;
+.dock-preview {
+  flex: none;
+  width: 200px;
+  margin: 32px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.template-container.classic {
-  grid-template-columns: 33% 34% 33%;
-  grid-template-rows: 60% 40%;
+.dock-label {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.dock-zone {
+  min-height: 0;
+  flex: 1 1 0;
+
+  &:last-of-type {
+    flex-grow: 2;
+  }
+
+  span {
+    font-size: 1.25rem;
+  }
+}
+
+.dock-layouts {
+  display: grid;
+  grid-template-columns: repeat(2, 76px);
+  gap: 16px;
+  margin: 12px 8px 8px;
+}
+
+.dock-layout-option {
+  .radius();
+
+  margin: 0 4px;
+  padding: 6px 4px;
+  font-size: 12px;
+  border: 2px solid transparent;
+  background-color: var(--border);
+  line-height: 1em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  &:hover {
+    cursor: pointer;
+    color: var(--title);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--button);
+    outline-offset: 2px;
+  }
+
+  &.active {
+    border-color: var(--button);
+    color: var(--title);
+  }
+}
+
+.dock-layout-icon {
+  display: flex;
+  flex-direction: column;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 6px;
+
+  span {
+    flex: 1;
+    border-radius: 2px;
+    background-color: var(--paragraph);
+
+    & + span {
+      margin-top: 2px;
+    }
+  }
+
+  &.dock-position-icon {
+    flex-direction: row;
+    gap: 2px;
+
+    span + span {
+      flex: 2.5;
+      margin-top: 0;
+      opacity: 0.5;
+    }
+
+    &.right {
+      flex-direction: row-reverse;
+    }
+  }
+}
+
+// Layout Templates
+// Note: Make sure to use fr units and spans, so that the grid layout properly
+// accounts for gap/border sizes and the layout is not distorted!
+
+.template-container.default {
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: 6fr 4fr;
+}
+
+.template-container.two-then-three {
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: 4fr 2fr 4fr;
 }
 
 .template-container.two-pane {
-  grid-template-columns: 25% 25% 25% 25%;
-  grid-template-rows: 50% 50%;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(2, 1fr);
 }
 
 .template-container.four-by-four {
-  grid-template-columns: 50% 50%;
-  grid-template-rows: 40% 30% 30%;
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: 4fr 3fr 3fr;
 }
 
 .template-container.one-pane,
 .template-container.one-pane-r {
-  grid-template-columns: 25% 25% 25% 25%;
-  grid-template-rows: 60% 40%;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: 6fr 4fr;
 }
 
 .template-container.triplets {
-  grid-template-columns: 33% 34% 33%;
-  grid-template-rows: 50% 50%;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, 1fr);
 }
 
 .template-container.pyramid {
-  grid-template-columns: 50% 50%;
-  grid-template-rows: 60% 40%;
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: 6fr 4fr;
 }
 
-// component positions
-
 .default-1,
-.classic-1,
+.two-then-three-1,
 .one-pane-r-1 {
   grid-column: 1 / span 3;
   grid-row: 1 / span 1;
 }
 
-.default-2 {
+.two-then-three-2 {
   grid-column: 1 / span 3;
   grid-row: 2 / span 1;
 }
 
-.default-3,
+.two-then-three-3,
 .four-by-four-4 {
   grid-column: 1 / span 1;
   grid-row: 3 / span 1;
 }
 
-.default-4 {
+.two-then-three-4 {
   grid-column: 2 / span 1;
   grid-row: 3 / span 1;
 }
 
-.default-5 {
+.two-then-three-5 {
   grid-column: 3 / span 1;
   grid-row: 3 / span 1;
 }
 
-.classic-2,
+.default-2,
 .four-by-four-2,
 .triplets-4,
 .one-pane-r-3,
@@ -243,7 +353,7 @@
   grid-row: 2 / span 1;
 }
 
-.classic-3,
+.default-3,
 .two-pane-3,
 .four-by-four-3,
 .one-pane-3,
@@ -254,7 +364,7 @@
   grid-row: 2 / span 1;
 }
 
-.classic-4,
+.default-4,
 .one-pane-r-5 {
   grid-column: 3 / span 1;
   grid-row: 2 / span 1;
@@ -324,10 +434,10 @@
   grid-row: 1 / span 2;
 }
 
+.default-5,
 .default-6,
+.two-then-three-6,
 .two-pane-6,
-.classic-5,
-.classic-6,
 .four-by-four-6,
 .one-pane-6,
 .one-pane-r-6,

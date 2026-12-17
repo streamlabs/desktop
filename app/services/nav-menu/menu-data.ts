@@ -1,4 +1,4 @@
-import { HighlighterService, UserService, VisionService } from 'app-services';
+import { HighlighterService, LayoutService, UserService, VisionService } from 'app-services';
 import cloneDeep from 'lodash/cloneDeep';
 import { $t } from 'services/i18n';
 import { TAppPage } from 'services/navigation';
@@ -53,7 +53,7 @@ export type TNavMenuConfigValue<T, C> = T | ((ctx: C) => T);
 export interface INavMenuItemMetadata {
   title: string;
   badge?: TNavMenuConfigValue<string, { highlighter: HighlighterService }>;
-  icon?: string;
+  icon?: TNavMenuConfigValue<string, { layout: LayoutService }>;
   type?: TExternalLinkType | string;
   target?: TNavMenuTarget;
   trackingTarget?: string;
@@ -104,8 +104,9 @@ export type TNavMenuItem = Prettify<
   Omit<INavMenuItemPersistedData, 'isVisible'> &
     Omit<
       INavMenuItemMetadata,
-      'isAvailable' | 'isVisibleByDefault' | 'isVisibilityLocked' | 'badge'
+      'isAvailable' | 'isVisibleByDefault' | 'isVisibilityLocked' | 'icon' | 'badge'
     > & {
+      icon?: string;
       badge?: string;
     }
 >;
@@ -132,9 +133,10 @@ export const NavMenuItemData = (): Record<ENavMenuKey, INavMenuItemMetadata> => 
   },
   [ENavMenuKey.Editor]: {
     title: $t('Editor'),
-    icon: 'icon-studio',
+    icon: ({ layout }) => layout.views.currentTab?.icon ?? 'icon-studio',
     target: 'Studio',
     trackingTarget: 'editor',
+    isVisibilityLocked: true,
   },
   [ENavMenuKey.Highlighter]: {
     title: $t('Highlighter'),

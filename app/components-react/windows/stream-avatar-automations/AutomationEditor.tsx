@@ -1,29 +1,31 @@
-import React, { CSSProperties, useEffect, useState } from 'react';
-import { Button, Select, Slider } from 'antd';
-import { Properties } from 'services/stream-avatar/engine/properties';
+import React, { useState } from 'react';
+import { Button, Select, Tooltip } from 'antd';
 import { ReactSortable } from 'react-sortablejs';
+import cx from 'classnames';
 import uuid from 'uuid/v4';
 import { ModalLayout } from 'components-react/shared/ModalLayout';
-import { useVuex } from 'components-react/hooks';
+import { useIsMounted, useVuex } from 'components-react/hooks';
 import { useAgentAppInstalled } from 'components-react/hooks/useAgentAppInstalled';
 import { Services } from 'components-react/service-provider';
 import { $t } from 'services/i18n';
-import { Conditions, ConditionType } from 'services/stream-avatar/engine/conditions';
 import { withActionDefaults } from 'services/stream-avatar/engine/actions';
 import { validateAutomation } from 'services/stream-avatar/engine/validation';
+import {
+  allowedSourceNames,
+  scenesInScope,
+  sourceScopes,
+} from 'services/stream-avatar/engine/source-scope';
+import { areStreamEventsOnly } from 'services/stream-avatar/engine/conditions';
 import type { TAutomationExport } from 'services/stream-avatar/engine/automations';
 import { AutomationsAnalytics } from './automations-analytics';
 import type { ActionType, ExportedAction } from 'services/stream-avatar/engine/actions';
 import { TextInput } from 'components-react/shared/inputs';
 import ActionEditor from './ActionEditor';
-import { GAME_OPTIONS } from './automations-utils';
+import TriggerEditor, { isTriggerValueMissing } from './TriggerEditor';
+import type { TriggerValue } from './TriggerEditor';
+import { buildSceneSourceNames } from './automations-utils';
 import { checkEnableLimit } from './automations-limits';
-
-const errorTextStyle: CSSProperties = {
-  margin: '4px 0 0',
-  color: 'var(--red)',
-  fontSize: '12px',
-};
+import styles from './AutomationEditor.m.less';
 
 const ANY_SCENE = '__any_scene__';
 
@@ -36,11 +38,20 @@ function makeRow(action: ExportedAction): ActionRow {
   return { id: uuid(), action: withActionDefaults(action) };
 }
 
-function getConditionOptions(gameId: string) {
-  return Object.entries(Conditions())
-    .filter(([, def]) => def.group === gameId && !def.disabled)
-    .map(([key, def]) => ({ label: def.label, value: key as ConditionType }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+const MAX_TRIGGERS = 5;
+
+interface TriggerRow extends TriggerValue {
+  id: string;
+}
+
+function makeTriggerRow(condition?: TAutomationExport['conditions'][number]): TriggerRow {
+  const type = (condition?.type ?? '') as TriggerRow['type'];
+  return {
+    id: uuid(),
+    source: type.split('.')[0],
+    type,
+    props: (condition?.props as Record<string, unknown>) ?? {},
+  };
 }
 
 interface Props {
@@ -49,7 +60,7 @@ interface Props {
 }
 
 export default function AutomationEditor({ initial, onClose }: Props) {
-  const { AutomationsService, ScenesService, SourcesService } = Services;
+  const { AutomationsService, AutomationsEngineService, ScenesService, SourcesService } = Services;
   const {
     isInstalled: isAgentInstalled,
     isEnabled: isAgentEnabled,
@@ -57,63 +68,83 @@ export default function AutomationEditor({ initial, onClose }: Props) {
     enableAgent,
   } = useAgentAppInstalled();
 
-  const { scenes, sources } = useVuex(() => ({
+  const { scenes, sources, sceneSources } = useVuex(() => ({
     scenes: ScenesService.views.scenes.map(s => ({ id: s.id, name: s.name })),
     sources: SourcesService.views.sources
       .filter(s => s.video)
       .map(s => ({ id: s.sourceId, name: s.name })),
+    sceneSources: buildSceneSourceNames(ScenesService.views.scenes),
   }));
 
   const [description, setDescription] = useState(initial?.description ?? '');
-  const [selectedGame, setSelectedGame] = useState(() => {
-    if (initial?.conditions?.[0]) {
-      return (initial.conditions[0].type as string).split('.')[0];
-    }
-    return '';
-  });
-  const [conditionType, setConditionType] = useState<ConditionType | ''>(() => {
-    return (initial?.conditions?.[0]?.type as ConditionType) ?? '';
-  });
-  const [conditionProps, setConditionProps] = useState<Record<string, unknown>>(() => {
-    return (initial?.conditions?.[0]?.props as Record<string, unknown>) ?? {};
-  });
-  const [selectedScene, setSelectedScene] = useState<string | undefined>(initial?.scenes?.[0]);
+  const [triggers, setTriggers] = useState<TriggerRow[]>(() =>
+    initial?.conditions?.length ? initial.conditions.map(makeTriggerRow) : [makeTriggerRow()],
+  );
+  // The saved list is kept whole, so editing an automation limited to several scenes doesn't drop
+  // all but the first. Only picking a scene in Limit to Scene replaces it.
+  const [limitScenes, setLimitScenes] = useState<string[] | undefined>(
+    initial?.scenes?.length ? initial.scenes : undefined,
+  );
+  // The select has room for one scene, so it shows the first.
+  const selectedScene = limitScenes?.[0];
   const [rows, setRows] = useState<ActionRow[]>(
     () =>
       (initial?.actions as ExportedAction[])?.filter(a => a?.type).map(makeRow) ?? [
         { id: uuid(), action: { type: '' as ActionType } },
       ],
   );
-  const actions = rows.filter(r => r.action.type).map(r => r.action);
+  const rowActions = rows.map(r => r.action);
+  const actions = rowActions.filter(a => a.type);
   // New automations start enabled unless that would exceed the tier cap, in which case
   // checkEnableLimit() has already shown the upgrade modal and we save it disabled.
   const enabled = initial?.enabled ?? undefined;
   const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
   const [error, setError] = useState('');
   const [attempted, setAttempted] = useState(!!initial);
 
-  const conditionOptions = getConditionOptions(selectedGame);
-
-  const conditionPropsForSave = Object.keys(conditionProps).length > 0 ? conditionProps : undefined;
+  // Rows without a condition type are blank placeholders and aren't saved.
+  const conditions: TAutomationExport['conditions'] = triggers.flatMap(t =>
+    t.type
+      ? [{ type: t.type, props: (Object.keys(t.props).length > 0 ? t.props : undefined) as any }]
+      : [],
+  );
 
   const draft: TAutomationExport = {
     description,
-    conditions: conditionType ? [{ type: conditionType, props: conditionPropsForSave as any }] : [],
-    scenes: selectedScene ? [selectedScene] : undefined,
+    conditions,
+    scenes: limitScenes,
     actions,
     enabled: enabled ?? true,
   };
-  const issues = validateAutomation(draft, {
+  const resources = {
     scenes,
     sources,
+    ...sceneSources,
     agentAppReady: isAgentInstalled && isAgentEnabled,
-  });
+  };
+  const issues = validateAutomation(draft, resources);
+  // Alert conditions like "amount is at least" need a number/tier to compare against.
+  const valueMissing = triggers.map(isTriggerValueMissing);
+  // Stream events are pulses with no "unmet" pass, so the "if condition is false" option can't fire.
+  const streamEventsOnly = areStreamEventsOnly(conditions);
+  if (valueMissing.some(Boolean)) {
+    issues.push({
+      scope: 'conditions',
+      field: 'value',
+      message: $t('Enter a value for this condition'),
+    });
+  }
 
   const descriptionError = attempted
     ? issues.find(i => i.scope === 'description')?.message
     : undefined;
   const conditionError = attempted
-    ? issues.find(i => i.scope === 'conditions' && i.field !== 'scene')?.message
+    ? issues.find(i => i.scope === 'conditions' && i.field !== 'scene' && i.field !== 'value')
+        ?.message
+    : undefined;
+  const valueError = attempted
+    ? issues.find(i => i.scope === 'conditions' && i.field === 'value')?.message
     : undefined;
   const sceneError = attempted
     ? issues.find(i => i.scope === 'conditions' && i.field === 'scene')?.message
@@ -121,30 +152,38 @@ export default function AutomationEditor({ initial, onClose }: Props) {
   const actionsError = attempted
     ? issues.find(i => i.scope === 'action' && i.actionIndex === undefined)?.message
     : undefined;
+  // Issues index the saved `actions`, which skip blank rows; key errors by row so each one
+  // renders under the row it belongs to.
+  const rowIndexOfAction = rowActions.flatMap((a, rowIndex) => (a.type ? [rowIndex] : []));
   const actionErrors: Record<number, Record<string, string>> = {};
   issues.forEach(i => {
     if (i.scope === 'action' && i.actionIndex !== undefined && i.field) {
-      actionErrors[i.actionIndex] = actionErrors[i.actionIndex] ?? {};
-      actionErrors[i.actionIndex][i.field] = i.message;
+      const rowIndex = rowIndexOfAction[i.actionIndex];
+      actionErrors[rowIndex] = actionErrors[rowIndex] ?? {};
+      actionErrors[rowIndex][i.field] = i.message;
     }
   });
+  // No scopes: nothing limits the names.
+  const allSourceNames = allowedSourceNames([], resources);
 
-  function applyConditionType(type: ConditionType | '') {
-    setConditionType(type);
-    const def = type ? Conditions()[type] : undefined;
-    const defaults: Record<string, unknown> = {};
-    if (def?.properties) {
-      for (const [key, prop] of Object.entries(def.properties)) {
-        if ('default' in prop.config) defaults[key] = prop.config.default;
-      }
-    }
-    setConditionProps(defaults);
+  const atMaxTriggers = triggers.length >= MAX_TRIGGERS;
+
+  // A test run ends after the 5s "unmet" pass, by which time the editor may have been closed.
+  const isMounted = useIsMounted();
+  // The name doesn't affect a test run, and its error stays hidden until Save is clicked.
+  const canTest = !saving && !testing && !issues.some(i => i.scope !== 'description');
+
+  function handleTriggerChange(index: number, trigger: TriggerValue) {
+    setTriggers(prev => prev.map((r, i) => (i === index ? { ...r, ...trigger } : r)));
   }
 
-  useEffect(() => {
-    const current = conditionOptions.find(o => o.value === conditionType);
-    if (!current) applyConditionType('');
-  }, [selectedGame]);
+  function handleTriggerRemove(index: number) {
+    setTriggers(prev => prev.filter((_, i) => i !== index));
+  }
+
+  function handleAddTrigger() {
+    setTriggers(prev => (prev.length >= MAX_TRIGGERS ? prev : [...prev, makeTriggerRow()]));
+  }
 
   function handleActionChange(index: number, action: ExportedAction) {
     setRows(prev => prev.map((r, i) => (i === index ? { ...r, action } : r)));
@@ -170,10 +209,8 @@ export default function AutomationEditor({ initial, onClose }: Props) {
     try {
       const payload: Omit<TAutomationExport, 'id'> = {
         description: description.trim(),
-        conditions: conditionType
-          ? [{ type: conditionType, props: conditionPropsForSave as any }]
-          : [],
-        scenes: selectedScene ? [selectedScene] : undefined,
+        conditions,
+        scenes: limitScenes,
         actions,
         enabled: enabled ?? checkEnableLimit(1, 'editor'),
       };
@@ -197,19 +234,18 @@ export default function AutomationEditor({ initial, onClose }: Props) {
     }
   }
 
-  const sectionLabelStyle: CSSProperties = {
-    display: 'block',
-    marginBottom: 8,
-    fontWeight: 700,
-    fontSize: 15,
-    color: 'var(--title)',
-  };
-
-  const sectionSubtitleStyle: CSSProperties = {
-    margin: 0,
-    fontSize: 12,
-    color: 'var(--paragraph)',
-  };
+  /** Runs the unsaved draft once, as the list's play button does for a saved automation. */
+  async function handleTest() {
+    if (testing) return;
+    setTesting(true);
+    try {
+      await AutomationsEngineService.actions.return.simulateDraft(draft);
+    } catch (e: unknown) {
+      console.warn('[AutomationEditor] Test run failed', e);
+    } finally {
+      if (isMounted.current) setTesting(false);
+    }
+  }
 
   let saveLabel = initial ? $t('Save Automation') : $t('Create Automation');
   if (saving) saveLabel = $t('Saving...');
@@ -232,163 +268,147 @@ export default function AutomationEditor({ initial, onClose }: Props) {
 
   return (
     <ModalLayout scrollable footer={footer}>
-      {/* Header */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: 20,
-        }}
-      >
-        <h2 style={{ margin: 0, color: 'var(--title)', fontWeight: 700 }}>
-          {initial ? $t('Edit Automation') : $t('Add New Automation')}
-        </h2>
-      </div>
-
-      <div style={{ display: 'flex', flexDirection: 'column' }}>
-        {/* Description */}
-        <div style={{ marginBottom: 24 }}>
-          <label
-            style={{
-              display: 'block',
-              marginBottom: 8,
-              fontSize: 15,
-              color: 'var(--title)',
-              fontWeight: 700,
-            }}
-          >
-            {$t('Description')}
-          </label>
-          <TextInput
-            nowrap
-            value={description}
-            onChange={val => setDescription(val)}
-            placeholder={$t('e.g. Victory Royale reaction')}
-          />
-          {descriptionError && <p style={errorTextStyle}>{descriptionError}</p>}
-        </div>
-
-        {/* Scene */}
-        <div style={{ marginBottom: 24 }}>
-          <label style={sectionLabelStyle}>{$t('Limit to Scene')}</label>
-          <p style={{ ...sectionSubtitleStyle, marginBottom: 16 }}>
-            {$t('Only trigger while this scene is active.')}
-          </p>
-          <Select
-            // Option values are scene IDs so a scene named like the sentinel can't collide with it
-            value={scenes.find(s => s.name === selectedScene)?.id ?? selectedScene ?? ANY_SCENE}
-            onChange={val => setSelectedScene(scenes.find(s => s.id === val)?.name)}
-            options={[
-              { value: ANY_SCENE, label: $t('Any Scene') },
-              ...scenes.map(s => ({ value: s.id, label: s.name })),
-            ]}
-            style={{ width: '50%' }}
-          />
-          {sceneError && <p style={errorTextStyle}>{sceneError}</p>}
-        </div>
-
-        {/* Trigger */}
-        <div style={{ marginBottom: 24 }}>
-          <label style={sectionLabelStyle}>{$t('Add Trigger')}</label>
-          <p style={{ ...sectionSubtitleStyle, marginBottom: 16 }}>
-            {$t('Set the condition that activates this automation')}
-          </p>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-            <Select
-              value={selectedGame || undefined}
-              onChange={val => setSelectedGame(val)}
-              placeholder={$t('Select a Game')}
-              options={GAME_OPTIONS}
-            />
-            <Select
-              value={conditionType || undefined}
-              onChange={val => applyConditionType(val as ConditionType)}
-              placeholder={$t('Select a Condition')}
-              options={conditionOptions}
-            />
-          </div>
-          {conditionError && <p style={errorTextStyle}>{conditionError}</p>}
-
-          {conditionType &&
-            (() => {
-              const def = Conditions()[conditionType as ConditionType];
-              if (!def?.properties) return null;
-              return Object.entries(def.properties).map(([key, prop]) => {
-                if (prop instanceof Properties.SliderRange) {
-                  const { min, max, step, label } = prop.config;
-                  const value = (conditionProps[key] as [number, number]) ?? prop.config.default;
-                  return (
-                    <div key={key} style={{ marginTop: 12 }}>
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          marginBottom: 4,
-                          fontSize: 12,
-                        }}
-                      >
-                        <span style={{ color: 'var(--title)', fontWeight: 600 }}>{label}</span>
-                        <span style={{ color: 'var(--paragraph)' }}>
-                          {value[0]} – {value[1]}
-                        </span>
-                      </div>
-                      <Slider
-                        range
-                        min={min}
-                        max={max}
-                        step={step}
-                        value={value}
-                        onChange={val => setConditionProps(prev => ({ ...prev, [key]: val }))}
-                      />
-                    </div>
-                  );
-                }
-                return null;
-              });
-            })()}
-        </div>
-
-        {/* Reactions */}
-        <div>
-          <label style={sectionLabelStyle}>{$t('Add Reaction(s)')}</label>
-          <p style={{ ...sectionSubtitleStyle, marginBottom: 16 }}>
-            {$t('Add action(s) to perform after the trigger')}
-          </p>
-          <ReactSortable<ActionRow>
-            list={rows}
-            setList={setRows}
-            handle=".sa-action-drag-handle"
-            animation={200}
-            tag="div"
-            style={{ display: 'flex', flexDirection: 'column' }}
-          >
-            {rows.map((row, i) => (
-              <div key={row.id}>
-                <ActionEditor
-                  action={row.action}
-                  index={i}
-                  scenes={scenes}
-                  sources={sources}
-                  errors={actionErrors[i]}
-                  isAgentInstalled={isAgentInstalled}
-                  isAgentEnabled={isAgentEnabled}
-                  onInstallAgent={installAgent}
-                  onEnableAgent={enableAgent}
-                  onChange={handleActionChange}
-                  onRemove={handleActionRemove}
-                />
-              </div>
-            ))}
-          </ReactSortable>
-          {actionsError && <p style={errorTextStyle}>{actionsError}</p>}
-          <Button block onClick={handleAddAction} style={{ marginTop: 16, fontWeight: 700 }}>
-            <i className="icon-add-circle" style={{ marginRight: 6 }} />
-            {$t('Add Reaction')}
+      <div className={styles.form}>
+        {/* Header */}
+        <div className={styles.header}>
+          <h2 className={styles.title}>
+            {initial ? $t('Edit Automation') : $t('Add New Automation')}
+          </h2>
+          <Button className={styles.testButton} onClick={handleTest} disabled={!canTest}>
+            <i className="fas fa-wrench" />
+            {$t('Test Automation')}
           </Button>
         </div>
 
-        {error && <p style={{ color: 'var(--red)', margin: 0 }}>{error}</p>}
+        {/* Name */}
+        <div className={styles.field}>
+          <label className={styles.sectionTitle}>{$t('Name')}</label>
+          <div>
+            <TextInput
+              nowrap
+              value={description}
+              onChange={val => setDescription(val)}
+              placeholder={$t('e.g. Victory Royale reaction')}
+            />
+            {descriptionError && <p className={styles.errorText}>{descriptionError}</p>}
+          </div>
+        </div>
+
+        {/* Scene */}
+        <div className={styles.sceneSection}>
+          <div className={styles.sectionHeading}>
+            <label className={styles.sectionTitle}>{$t('Limit to Scene')}</label>
+            <p className={styles.sectionSubtitle}>
+              {$t('Only trigger while this scene is active.')}
+            </p>
+          </div>
+          <div>
+            <Select
+              // Option values are scene IDs so a scene named like the sentinel can't collide with it
+              value={scenes.find(s => s.name === selectedScene)?.id ?? selectedScene ?? ANY_SCENE}
+              onChange={val => {
+                const name = scenes.find(s => s.id === val)?.name;
+                setLimitScenes(name ? [name] : undefined);
+              }}
+              options={[
+                { value: ANY_SCENE, label: $t('Any Scene') },
+                ...scenes.map(s => ({ value: s.id, label: s.name })),
+              ]}
+              className={styles.sceneSelect}
+            />
+            {sceneError && <p className={styles.errorText}>{sceneError}</p>}
+          </div>
+        </div>
+
+        <div className={styles.sectionGroup}>
+          {/* Triggers */}
+          <div>
+            <div className={cx(styles.sectionHeading, styles.triggerHeading)}>
+              <label className={styles.sectionTitle}>{$t('When Any of these Occur')}</label>
+              <p className={styles.sectionSubtitle}>
+                {$t('What starts this automation. (Triggers)')}
+              </p>
+            </div>
+            <div className={styles.triggerList}>
+              {triggers.map((row, i) => (
+                <TriggerEditor
+                  key={row.id}
+                  index={i}
+                  trigger={row}
+                  valueError={valueMissing[i] ? valueError : undefined}
+                  canRemove={triggers.length > 1}
+                  onChange={handleTriggerChange}
+                  onRemove={handleTriggerRemove}
+                />
+              ))}
+            </div>
+            {conditionError && <p className={styles.listError}>{conditionError}</p>}
+            <Tooltip title={atMaxTriggers ? $t('You can add up to 5 triggers.') : undefined}>
+              <Button
+                block
+                className={styles.addButton}
+                onClick={handleAddTrigger}
+                disabled={atMaxTriggers}
+              >
+                <i className="icon-add-circle" />
+                {$t('Add Trigger (%{left}/%{max} left)', {
+                  left: MAX_TRIGGERS - triggers.length,
+                  max: MAX_TRIGGERS,
+                })}
+              </Button>
+            </Tooltip>
+          </div>
+
+          {/* Reactions */}
+          <div>
+            <div className={styles.sectionHeading}>
+              <label className={styles.sectionTitle}>{$t('Then do this (these)')}</label>
+              <p className={styles.sectionSubtitle}>
+                {$t('Add action(s) to perform after the trigger')}
+              </p>
+            </div>
+            <ReactSortable<ActionRow>
+              list={rows}
+              setList={setRows}
+              handle=".sa-action-drag-handle"
+              animation={200}
+              tag="div"
+              className={styles.reactionList}
+            >
+              {rows.map((row, i) => {
+                // Blank rows hold no action type, so they never change a row's scope scene.
+                const scopes = sourceScopes(rowActions, i, draft.scenes, streamEventsOnly);
+                return (
+                  <div key={row.id}>
+                    <ActionEditor
+                      action={row.action}
+                      index={i}
+                      scenes={scenes}
+                      sourceNames={allowedSourceNames(scopes, resources)}
+                      allSourceNames={allSourceNames}
+                      scopeScenes={scenesInScope(scopes)}
+                      errors={actionErrors[i]}
+                      isAgentInstalled={isAgentInstalled}
+                      isAgentEnabled={isAgentEnabled}
+                      streamEventsOnly={streamEventsOnly}
+                      onInstallAgent={installAgent}
+                      onEnableAgent={enableAgent}
+                      onChange={handleActionChange}
+                      onRemove={handleActionRemove}
+                    />
+                  </div>
+                );
+              })}
+            </ReactSortable>
+            {actionsError && <p className={styles.listError}>{actionsError}</p>}
+            <Button block className={styles.addButton} onClick={handleAddAction}>
+              <i className="icon-add-circle" />
+              {$t('Add Reaction')}
+            </Button>
+          </div>
+        </div>
+
+        {error && <p className={styles.formError}>{error}</p>}
       </div>
     </ModalLayout>
   );

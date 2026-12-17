@@ -19,7 +19,11 @@ import KevinSvg from 'components-react/shared/KevinSvg';
 import styles from './Common.m.less';
 import { $i } from 'services/utils';
 
-const NO_BUTTON_STEPS = new Set([EOnboardingSteps.Splash, EOnboardingSteps.Login]);
+const NO_BUTTON_STEPS = new Set([
+  EOnboardingSteps.MacPermissions,
+  EOnboardingSteps.Splash,
+  EOnboardingSteps.Login,
+]);
 
 export interface IOnboardingStepProps {
   processing: boolean;
@@ -27,6 +31,7 @@ export interface IOnboardingStepProps {
 }
 
 const STEPS_MAP = {
+  [EOnboardingSteps.MacPermissions]: steps.MacPermissions,
   [EOnboardingSteps.Splash]: steps.Splash,
   [EOnboardingSteps.Login]: steps.Login,
   [EOnboardingSteps.RecordingLogin]: steps.RecordingLogin,
@@ -98,7 +103,8 @@ export default function Onboarding() {
       getContainer={false}
       footer={
         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          {currentIndex !== 0 && (
+          {/* Splash follows Mac Permissions on macOS, but there is no reason to go back to it */}
+          {currentIndex !== 0 && currentStep.name !== EOnboardingSteps.Splash && (
             <Button onClick={stepBack} type="link">
               {$t('Back')}
             </Button>

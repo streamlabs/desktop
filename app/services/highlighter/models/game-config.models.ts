@@ -512,13 +512,12 @@ export const FALLBACK_REPLAY_SUPPORTED_GAMES: Dictionary<string> = {
   other_game: 'Other Game',
 };
 
+export const OTHER_GAME_ID: string = 'other_game';
+
 /**
  * Replay game ids that don't enable the AI Highlighter in the go live flow.
- * Remove `just_chatting` from this list to enable it for the Just Chatting category.
  */
-export const DISABLED_REPLAY_GAMES: string[] = ['just_chatting', 'other_game'];
-
-export const OTHER_GAME_ID: string = 'other_game';
+export const DISABLED_REPLAY_GAMES: string[] = [OTHER_GAME_ID];
 
 /**
  * Game options for picking the game of a recording: the local games (with artwork),

@@ -29,7 +29,7 @@
   "Change Link": "變更連結",
   "Clear Link": "清除連結",
   "Media URL": "媒體 URL",
-  "Only .jpeg and .png is supported": "Only .jpeg and .png is supported",
-  "This file could not be uploaded": "This file could not be uploaded",
-  "You must have Streamlabs Ultra to use this media": "You must have Streamlabs Ultra to use this media"
+  "Only .jpeg and .png is supported": "僅支援 .jpeg 與 .png 格式",
+  "This file could not be uploaded": "無法上傳此檔案",
+  "You must have Streamlabs Ultra to use this media": "您必須擁有 Streamlabs Ultra 才能使用此媒體"
 }

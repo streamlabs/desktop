@@ -21,13 +21,13 @@
   "No triggers available.": "利用可能なトリガーはありません。",
   "Animation Settings": "アニメーション設定",
   "Real time alerts reacting to your in game events.": "ゲーム内のイベントに反応するリアルタイムアラートです。",
-  "Event Type": "Event Type",
-  "General Game Settings": "General Game Settings",
-  "Enable All": "Enable All",
-  "Disable All": "Disable All",
-  "Total Amount": "Total Amount",
-  "Level Range Type": "Level Range Type",
-  "Action Settings": "Action Settings",
-  "Text To Speech": "Text To Speech",
-  "Voice": "Voice"
+  "Event Type": "イベントタイプ",
+  "General Game Settings": "一般的なゲーム設定",
+  "Enable All": "すべてを有効にする",
+  "Disable All": "すべてを無効にする",
+  "Total Amount": "合計金額",
+  "Level Range Type": "レベル範囲タイプ",
+  "Action Settings": "アクション設定",
+  "Text To Speech": "読み上げ",
+  "Voice": "ボイス"
 }

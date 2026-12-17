@@ -21,13 +21,13 @@
   "No triggers available.": "没有可用的触发器。",
   "Animation Settings": "动画设置",
   "Real time alerts reacting to your in game events.": "实时响应游戏内事件的警报。",
-  "Event Type": "Event Type",
-  "General Game Settings": "General Game Settings",
-  "Enable All": "Enable All",
-  "Disable All": "Disable All",
-  "Total Amount": "Total Amount",
-  "Level Range Type": "Level Range Type",
-  "Action Settings": "Action Settings",
-  "Text To Speech": "Text To Speech",
-  "Voice": "Voice"
+  "Event Type": "事件类型",
+  "General Game Settings": "常规游戏设置",
+  "Enable All": "全部启用",
+  "Disable All": "全部禁用",
+  "Total Amount": "总金额",
+  "Level Range Type": "等级范围类型",
+  "Action Settings": "操作设置",
+  "Text To Speech": "文字转语音",
+  "Voice": "语音"
 }
