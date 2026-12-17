@@ -4527,13 +4527,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"amazon-s3-uri@npm:0.0.3":
-  version: 0.0.3
-  resolution: "amazon-s3-uri@npm:0.0.3"
-  checksum: 62ce3a9361dd07a7729609607e66f2c1e096c192481528240c1e7feb58e89d2469c3bfb8c7cebec95ca4a875d5fcbb292bd37cac98b524008f3db51d6ef06ee6
-  languageName: node
-  linkType: hard
-
 "ansi-align@npm:^3.0.0":
   version: 3.0.0
   resolution: "ansi-align@npm:3.0.0"
@@ -6652,13 +6645,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"css-element-queries@npm:1.2.3":
-  version: 1.2.3
-  resolution: "css-element-queries@npm:1.2.3"
-  checksum: 77a054706c0dd0294bdacfc97fa13d9baf995760296d021fccf63b1cf44a53b48ccd8eab692a221cb91fc55a2d907f7587a5f880a585c6a269a3ccd2e6cc110a
-  languageName: node
-  linkType: hard
-
 "css-functions-list@npm:^3.2.0":
   version: 3.2.0
   resolution: "css-functions-list@npm:3.2.0"
@@ -6838,7 +6824,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"debug@npm:^3.2.6, debug@npm:^3.2.7":
+"debug@npm:^3.2.6":
   version: 3.2.7
   resolution: "debug@npm:3.2.7"
   dependencies:
@@ -7982,13 +7968,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eventsource@npm:^2.0.2":
-  version: 2.0.2
-  resolution: "eventsource@npm:2.0.2"
-  checksum: c0072d972753e10c705d9b2285b559184bf29d011bc208973dde9c8b6b8b7b6fdad4ef0846cecb249f7b1585e860fdf324cbd2ac854a76bc53649e797496e99a
-  languageName: node
-  linkType: hard
-
 "execa@npm:5.0.0":
   version: 5.0.0
   resolution: "execa@npm:5.0.0"
@@ -8151,15 +8130,6 @@ __metadata:
   dependencies:
     websocket-driver: ">=0.5.1"
   checksum: 5a2989ec5effc832bd219e3af934966b5a2a2605dd83b995a04edae5d34207ef930635f5c8456b8b7b4209bfb8f7ea991e41594f150a04faa53fca1ee4eb31b6
-  languageName: node
-  linkType: hard
-
-"faye-websocket@npm:^0.11.4":
-  version: 0.11.4
-  resolution: "faye-websocket@npm:0.11.4"
-  dependencies:
-    websocket-driver: ">=0.5.1"
-  checksum: d49a62caf027f871149fc2b3f3c7104dc6d62744277eb6f9f36e2d5714e847d846b9f7f0d0b7169b25a012e24a594cde11a93034b30732e4c683f20b8a5019fa
   languageName: node
   linkType: hard
 
@@ -10129,18 +10099,6 @@ __metadata:
   version: 4.0.0
   resolution: "js-tokens@npm:4.0.0"
   checksum: 8a95213a5a77deb6cbe94d86340e8d9ace2b93bc367790b260101d2f36a2eaf4e4e22d9fa9cf459b38af3a32fb4190e638024cf82ec95ef708680e405ea7cc78
-  languageName: node
-  linkType: hard
-
-"js-yaml@npm:3.13.1":
-  version: 3.13.1
-  resolution: "js-yaml@npm:3.13.1"
-  dependencies:
-    argparse: ^1.0.7
-    esprima: ^4.0.0
-  bin:
-    js-yaml: bin/js-yaml.js
-  checksum: 7511b764abb66d8aa963379f7d2a404f078457d106552d05a7b556d204f7932384e8477513c124749fa2de52eb328961834562bd09924902c6432e40daa408bc
   languageName: node
   linkType: hard
 
@@ -12714,7 +12672,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"popper.js@npm:^1.14.3, popper.js@npm:^1.16.1":
+"popper.js@npm:^1.16.1":
   version: 1.16.1
   resolution: "popper.js@npm:1.16.1"
   checksum: c56ae5001ec50a77ee297a8061a0221d99d25c7348d2e6bcd3e45a0d0f32a1fd81bca29d46cb0d4bdf13efb77685bd6a0ce93f9eb3c608311a461f945fffedbe
@@ -12987,7 +12945,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"prop-types@npm:^15.5.10, prop-types@npm:^15.6.0, prop-types@npm:^15.6.2":
+"prop-types@npm:^15.5.10, prop-types@npm:^15.6.2":
   version: 15.7.2
   resolution: "prop-types@npm:15.7.2"
   dependencies:
@@ -13169,26 +13127,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"qr.js@npm:0.0.0":
-  version: 0.0.0
-  resolution: "qr.js@npm:0.0.0"
-  checksum: 5ac6c393967bdeaa660e7fd3a501a25eb538c1f6008a4d30ab2b97bbe520e5c236530090773f1578aa0a523cdaa6923c866615e21143f9e7cd22abd41c789b69
-  languageName: node
-  linkType: hard
-
-"qrcode.react@npm:1.0.1":
-  version: 1.0.1
-  resolution: "qrcode.react@npm:1.0.1"
-  dependencies:
-    loose-envify: ^1.4.0
-    prop-types: ^15.6.0
-    qr.js: 0.0.0
-  peerDependencies:
-    react: ^15.5.3 || ^16.0.0 || ^17.0.0
-  checksum: 154a9557d103fa776cd99bc0d2600b862be74872ff965052533bc38ea0606c4d0965b4dd6df93e53f1db86699517a25db2718bbbc08c5d535a90c0d335552e9a
-  languageName: node
-  linkType: hard
-
 "query-selector-shadow-dom@npm:^1.0.0":
   version: 1.0.1
   resolution: "query-selector-shadow-dom@npm:1.0.1"
@@ -13200,13 +13138,6 @@ __metadata:
   version: 0.2.0
   resolution: "querystring@npm:0.2.0"
   checksum: 8258d6734f19be27e93f601758858c299bdebe71147909e367101ba459b95446fbe5b975bf9beb76390156a592b6f4ac3a68b6087cea165c259705b8b4e56a69
-  languageName: node
-  linkType: hard
-
-"querystringify@npm:^2.1.1":
-  version: 2.2.0
-  resolution: "querystringify@npm:2.2.0"
-  checksum: 5641ea231bad7ef6d64d9998faca95611ed4b11c2591a8cae741e178a974f6a8e0ebde008475259abe1621cb15e692404e6b6626e927f7b849d5c09392604b15
   languageName: node
   linkType: hard
 
@@ -14257,13 +14188,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"requires-port@npm:^1.0.0":
-  version: 1.0.0
-  resolution: "requires-port@npm:1.0.0"
-  checksum: eee0e303adffb69be55d1a214e415cf42b7441ae858c76dfc5353148644f6fd6e698926fc4643f510d5c126d12a705e7c8ed7e38061113bdf37547ab356797ff
-  languageName: node
-  linkType: hard
-
 "resedit@npm:^1.7.0":
   version: 1.7.2
   resolution: "resedit@npm:1.7.2"
@@ -14947,13 +14871,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"sl-vue-tree@https://github.com/streamlabs/sl-vue-tree.git":
-  version: 1.8.3
-  resolution: "sl-vue-tree@https://github.com/streamlabs/sl-vue-tree.git#commit=30627b72cdac4755e82816a2bf00737a7c5806e4"
-  checksum: c2a8378beed3f9367b84779c9ae7123f773871865b005fce9f0bf4c58ba806f4cfc18992a979952f4a2a99179086687c6fd198a77e0146ec3c5181ccfacd6e6f
-  languageName: node
-  linkType: hard
-
 "slap@git+https://github.com/streamlabs/slap.git#v0.1.83":
   version: 0.1.83
   resolution: "slap@https://github.com/streamlabs/slap.git#commit=17549e49d3235081bc474a3a49831e79e95e5ea6"
@@ -15046,7 +14963,6 @@ __metadata:
     "@typescript-eslint/parser": 3.10.1
     "@vue/babel-preset-jsx": 1.2.4
     abort-controller: ^3.0.0
-    amazon-s3-uri: 0.0.3
     antd: 4.16.7
     archiver: 2.1.1
     ava: 3.15.0
@@ -15063,7 +14979,6 @@ __metadata:
     color-picker: "https://obs-studio-deployment.s3-us-west-2.amazonaws.com/color-picker-0.0.0.tar.gz"
     crash-handler: "https://slobs-crash-handler.s3-us-west-2.amazonaws.com/crash-handler-0.0.0.tar.gz"
     cross-env: 7.0.3
-    css-element-queries: 1.2.3
     css-loader: 2.1.1
     deasync: 0.1.31
     dotenv: 8.2.0
@@ -15090,7 +15005,6 @@ __metadata:
     game_overlay: "https://obs-studio-deployment.s3-us-west-2.amazonaws.com/game-overlay-v0.0.0.tar.gz"
     gl-transitions: 1.43.0
     humps: 2.0.1
-    js-yaml: 3.13.1
     less: 4.1.0
     less-loader: 7.2.1
     lodash: 4.18.1
@@ -15117,7 +15031,6 @@ __metadata:
     prettier-eslint: 12.0.0
     pretty-bytes: 5.6.0
     progress: 2.0.0
-    qrcode.react: 1.0.1
     raven: ^2.6.4
     raw-loader: 2.0.0
     rc-animate: 3.1.1
@@ -15137,11 +15050,9 @@ __metadata:
     sharp: ^0.33.5
     shelljs: 0.8.5
     signtool: 1.0.0
-    sl-vue-tree: "https://github.com/streamlabs/sl-vue-tree.git"
     slap: "git+https://github.com/streamlabs/slap.git#v0.1.83"
     socket.io-client: 2.3.1
     sockjs: 0.3.20
-    sockjs-client: 1.6.1
     sortablejs: 1.13.0
     streamlabs-beaker: 0.9.4
     style-loader: 2.0.0
@@ -15159,7 +15070,6 @@ __metadata:
     typescript: 5.6.2
     urijs: 1.19.11
     uuid: ^3.0.1
-    v-selectpage: 2.0.2
     v-tooltip: v2.1.3
     vee-validate: 2.2.0
     vue: 2.6.9
@@ -15168,10 +15078,7 @@ __metadata:
     vue-js-modal: 1.3.28
     vue-loader: 15.10.2
     vue-multiselect: 2.1.6
-    vue-popperjs: 1.6.3
     vue-property-decorator: 7.3.0
-    vue-resize: 0.4.4
-    vue-spinner: 1.0.3
     vue-template-compiler: 2.6.9
     vue-toasted: 1.1.24
     vue-tsx-support: 2.3.3
@@ -15226,19 +15133,6 @@ __metadata:
     debug: ~3.1.0
     isarray: 2.0.1
   checksum: 4f86f7c8a083796912461344fbcc92c58531e0756db67860b96f04afa11e0d9b2fee06f0164a373001b2491e027fa0ecdd4b863bc3094f60869ad4a8f3b0a675
-  languageName: node
-  linkType: hard
-
-"sockjs-client@npm:1.6.1":
-  version: 1.6.1
-  resolution: "sockjs-client@npm:1.6.1"
-  dependencies:
-    debug: ^3.2.7
-    eventsource: ^2.0.2
-    faye-websocket: ^0.11.4
-    inherits: ^2.0.4
-    url-parse: ^1.5.10
-  checksum: c7623bbc9891f427c1670145550a1c9c2d5379719e174a791606ba4f12c7d92e4cfb9acec6c17f91fda45d910b23c308a1f9fbcad4916ce5db4e982b24079fc7
   languageName: node
   linkType: hard
 
@@ -16708,16 +16602,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"url-parse@npm:^1.5.10":
-  version: 1.5.10
-  resolution: "url-parse@npm:1.5.10"
-  dependencies:
-    querystringify: ^2.1.1
-    requires-port: ^1.0.0
-  checksum: fbdba6b1d83336aca2216bbdc38ba658d9cfb8fc7f665eb8b17852de638ff7d1a162c198a8e4ed66001ddbf6c9888d41e4798912c62b4fd777a31657989f7bdf
-  languageName: node
-  linkType: hard
-
 "url@npm:0.10.3":
   version: 0.10.3
   resolution: "url@npm:0.10.3"
@@ -16797,25 +16681,6 @@ __metadata:
   bin:
     uuid: dist/bin/uuid
   checksum: 39931f6da74e307f51c0fb463dc2462807531dc80760a9bff1e35af4316131b4fc3203d16da60ae33f07fdca5b56f3f1dd662da0c99fea9aaeab2004780cc5f4
-  languageName: node
-  linkType: hard
-
-"v-dropdown@npm:^1.0.7":
-  version: 1.0.7
-  resolution: "v-dropdown@npm:1.0.7"
-  dependencies:
-    vue: ^2.5.21
-  checksum: 6c685f5a62feee950813fa280d97871fc1364f548dd228fef040397f5a0e2d265d2f70dd0dc76ecd58bdea27362bd36e91e35ddc52032fb25ea74e820bc5405a
-  languageName: node
-  linkType: hard
-
-"v-selectpage@npm:2.0.2":
-  version: 2.0.2
-  resolution: "v-selectpage@npm:2.0.2"
-  dependencies:
-    v-dropdown: ^1.0.7
-    vue: ^2.5.11
-  checksum: b74a0d29c186be50a3ad08dbcb7f1a08a3cd14b103eef65953be0bd00638ee1810ee615c19ff7a428ecb2c70e9433f23f5033daa57a6fd90223fccb57585f602
   languageName: node
   linkType: hard
 
@@ -16964,30 +16829,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vue-popperjs@npm:1.6.3":
-  version: 1.6.3
-  resolution: "vue-popperjs@npm:1.6.3"
-  dependencies:
-    popper.js: ^1.14.3
-  checksum: d6a70ac460e556718f9eead4e8b8ebf331d75d73342fac9fa030f7264dfe760da46954ca00d7fb5ad64275f9b847ad693883ec62a438a89a2f31fc0edb26ccd6
-  languageName: node
-  linkType: hard
-
 "vue-property-decorator@npm:7.3.0":
   version: 7.3.0
   resolution: "vue-property-decorator@npm:7.3.0"
   dependencies:
     vue-class-component: ^6.2.0
   checksum: 27b40a238b0b5715c9a50aa0eafbf15851434f0fcd8784d33d7103b20f094cf2205c7fcbf21ede6910c5f7f7c37bdf99e90ff81ab57d4b391730ffec41840325
-  languageName: node
-  linkType: hard
-
-"vue-resize@npm:0.4.4":
-  version: 0.4.4
-  resolution: "vue-resize@npm:0.4.4"
-  peerDependencies:
-    vue: ^2.3.0
-  checksum: 285083858d3762035f556d7d76cfa2bd7f29077ae437bc96483dee73818fb8bb8781c77a5219d5eae301ad3bc755cc93a391ff9db8828f5ddcebffa76c938452
   languageName: node
   linkType: hard
 
@@ -16999,13 +16846,6 @@ __metadata:
   peerDependencies:
     vue: ^2.6.0
   checksum: 20bca05940addef049c3ba6e416c372891d6fc6a77cffeeafbf10b6325379db827c7286f497387ababfdc72127052baa3d0a38e678a0e4b20739f615b2ca47af
-  languageName: node
-  linkType: hard
-
-"vue-spinner@npm:1.0.3":
-  version: 1.0.3
-  resolution: "vue-spinner@npm:1.0.3"
-  checksum: bd64d959669eeb3b49ab4f61bf9ceffdef019cb63aecf8b36db66a04d7142f3d4a1d0c80b27bc54fdde9c3b15ffa54c3fb513d9e274fce3606834a3daff2c807
   languageName: node
   linkType: hard
 
@@ -17053,7 +16893,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vue@npm:2.6.9, vue@npm:^2.5.11, vue@npm:^2.5.21":
+"vue@npm:2.6.9":
   version: 2.6.9
   resolution: "vue@npm:2.6.9"
   checksum: a46ee1f5c4bc61aa90f8e0f893961d596c47338adfef2eb2768b035032d5a7ff15b1eab75cefe9ae0caab33d44468458fc89efc45fb5d4ef18d40d9e0f1ff070
