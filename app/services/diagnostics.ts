@@ -1044,9 +1044,12 @@ export class DiagnosticsService extends PersistentStatefulService<IDiagnosticsSe
     sourceData['Volume'] = audioSource.fader.deflection * 100;
     // TODO: index
     // @ts-ignore
-    sourceData['Monitoring'] = ['Monitor Off', 'Monitor Only (mute output)', 'Monitor and Output'][
-      audioSource.monitoringType
-    ];
+    sourceData['Monitoring'] = [
+      'Monitor Off',
+      'Monitor Only (mute output)',
+      'Monitor and Output',
+      'Monitor Off (mute output)',
+    ][audioSource.monitoringType];
     // TODO: index
     // @ts-ignore
     sourceData['Sync Offset'] = audioSource.syncOffset;

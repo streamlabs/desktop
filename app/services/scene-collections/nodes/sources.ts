@@ -9,7 +9,7 @@ import {
   EDeinterlaceMode,
   EDeinterlaceFieldOrder,
 } from 'services/sources';
-import { AudioService } from 'services/audio';
+import { AudioService, monitoringOnlyDisabled, restoreMonitoringType } from 'services/audio';
 import { Inject } from '../../core/injector';
 import * as obs from '../../../../obs-api';
 import { ScenesService } from 'services/scenes';
@@ -35,6 +35,7 @@ export interface ISourceInfo {
   syncOffset?: obs.ITimeSpec;
   audioMixers?: number;
   monitoringType?: obs.EMonitoringType;
+  monitoringDisabled?: boolean;
   mixerHidden?: boolean;
 
   deinterlaceMode?: EDeinterlaceMode;
@@ -152,7 +153,9 @@ export class SourcesNode extends Node<ISchema, ISceneCollectionLoadContext> {
               forceMono: audioSource.forceMono,
               syncOffset: AudioService.msToTimeSpec(audioSource.syncOffset),
               audioMixers: audioSource.audioMixers,
-              monitoringType: audioSource.monitoringType,
+              ...(audioSource.monitoringType === monitoringOnlyDisabled
+                ? { monitoringType: obs.EMonitoringType.MonitoringOnly, monitoringDisabled: true }
+                : { monitoringType: audioSource.monitoringType }),
               mixerHidden: audioSource.mixerHidden,
             };
           }
@@ -382,7 +385,10 @@ export class SourcesNode extends Node<ISchema, ISceneCollectionLoadContext> {
               defaultTo(sourceInfo.syncOffset, { sec: 0, nsec: 0 }),
             ),
             audioMixers: defaultTo(sourceInfo.audioMixers, 255),
-            monitoringType: defaultTo(sourceInfo.monitoringType, defaultMonitoring),
+            monitoringType: restoreMonitoringType(
+              defaultTo(sourceInfo.monitoringType, defaultMonitoring),
+              !sourceInfo.monitoringDisabled,
+            ),
           });
           audioSource.setHidden(!!sourceInfo.mixerHidden);
         }
