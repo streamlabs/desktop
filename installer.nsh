@@ -12,6 +12,11 @@ Var pid
 ; elevated, and recursively deletes the old InstallLocation. With no
 ; UninstallString it skips the old version. registryAddInstallInfo writes a
 ; fresh one after the install.
+;
+; HKLM only. The template reads the value again later, which is safe there -
+; only administrators can write it - but not in HKEY_CURRENT_USER, which any
+; process of this user can rewrite in between. Per-user uninstallers are
+; hidden from the template instead (customUnInstallCheck below).
 !macro SLD_GateOldUninstaller ROOT_KEY UNINSTALL_KEY
   ReadRegStr $1 ${ROOT_KEY} "${UNINSTALL_KEY}" UninstallString
   ${If} $1 != ""
@@ -46,10 +51,8 @@ Var pid
     Call SLD_CheckInstallDir
 
     !insertmacro SLD_GateOldUninstaller SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}"
-    !insertmacro SLD_GateOldUninstaller HKEY_CURRENT_USER "${UNINSTALL_REGISTRY_KEY}"
     !ifdef UNINSTALL_REGISTRY_KEY_2
       !insertmacro SLD_GateOldUninstaller SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY_2}"
-      !insertmacro SLD_GateOldUninstaller HKEY_CURRENT_USER "${UNINSTALL_REGISTRY_KEY_2}"
     !endif
 
     Call SLD_PrepareInstallDir
@@ -61,6 +64,36 @@ Var pid
     Pop $1
     Pop $0
   !endif
+!macroend
+
+; electron-builder's handleUninstallResult, unchanged: defining either hook
+; below replaces it.
+!macro SLD_DefaultUninstallResult
+  ${If} ${Errors}
+    DetailPrint `Uninstall was not successful. Not able to launch uninstaller!`
+  ${ElseIf} $R0 != 0
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(uninstallFailed): $R0"
+    DetailPrint `Uninstall was not successful. Uninstaller error code: $R0.`
+    SetErrorLevel 2
+    Quit
+  ${EndIf}
+!macroend
+
+; installSection.nsh runs, in order: uninstallOldVersion SHELL_CONTEXT, this,
+; uninstallOldVersion HKEY_CURRENT_USER, customUnInstallCheckCurrentUser. So
+; HKEY_CURRENT_USER is hidden for exactly the per-user step and restored
+; before anything else (extraction resolves $LOCALAPPDATA through it).
+; See SLD_HideCurrentUserHive.
+!macro customUnInstallCheck
+  !insertmacro SLD_DefaultUninstallResult
+  ${If} $installMode == "all"
+    Call SLD_HideCurrentUserHive
+  ${EndIf}
+!macroend
+
+!macro customUnInstallCheckCurrentUser
+  Call SLD_RestoreCurrentUserHive
+  !insertmacro SLD_DefaultUninstallResult
 !macroend
 
 ; Only ever for a file we just wrote. On one we merely found, this would make
@@ -171,6 +204,9 @@ Var pid
 !macroend
 
 !macro customInstall
+  ; Normally already done by customUnInstallCheckCurrentUser.
+  Call SLD_RestoreCurrentUserHive
+
   ; Everything since customCheckAppRunning ran - the old uninstaller, the
   ; template's SetOutPath, extraction - happened with $INSTDIR held open. If it
   ; is no longer the locked-down directory we made (or if customCheckAppRunning

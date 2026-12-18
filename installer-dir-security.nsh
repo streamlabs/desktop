@@ -64,6 +64,11 @@ Var SLD_RemovableTop    ; highest empty untrusted parent we will remove and recr
 Var SLD_CreateBase      ; deepest judged parent; everything below it is ours to create
 Var SLD_AcceptedUnsafe  ; 1 if the user chose to install under an unprotected parent
 Var SLD_TrustedTree     ; a folder whose whole tree SLD_TreeProblem passed (walked once)
+Var SLD_HkcuStandIn     ; key handle HKEY_CURRENT_USER is redirected to, or ""
+
+; Volatile, admin-only, always empty. Stands in for HKEY_CURRENT_USER while
+; electron-builder looks for a per-user installation to uninstall.
+!define SLD_HKCU_STANDIN_KEY "SOFTWARE\${APP_GUID}-installer-empty"
 Var SLD_InstDirHandle   ; held from SLD_PrepareInstallDir to the end of customInstall
 
 !macro SLD_Fatal MESSAGE
@@ -329,6 +334,68 @@ Function SLD_AncestorsProblem
   Exch $0
   Exch
   Pop $1
+FunctionEnd
+
+; electron-builder's uninstallOldVersion HKEY_CURRENT_USER reads the per-user
+; UninstallString and runs it elevated. Validating or deleting that value
+; first does not help: any unelevated process running as this user can write
+; it again before the template reads it. And a per-user uninstaller always
+; lives in a folder that user can change, so we never want it run elevated.
+; So while that step runs, HKEY_CURRENT_USER in this process is redirected
+; to a new, empty key only administrators can write, and the template finds
+; nothing. (HKLM needs none of this: only administrators can write the keys
+; it reads there, so its second read returns what SLD_UninstallerProblem
+; checked.)
+;
+; Fails the installation if the stand-in cannot be set up.
+Function SLD_HideCurrentUserHive
+  Push $0
+  Push $1
+  Push $2
+  Push $3
+  Push $4
+  ; a stand-in left by an installer that did not finish - volatile keys go
+  ; at reboot anyway
+  System::Call 'advapi32::RegDeleteKeyExW(p 0x80000002, w "${SLD_HKCU_STANDIN_KEY}", i 0x100, i 0) i'
+  System::Call 'advapi32::ConvertStringSecurityDescriptorToSecurityDescriptorW(w "O:BAD:P(A;;KA;;;SY)(A;;KA;;;BA)", i 1, *p .r1, p 0) i .r2'
+  ${If} $2 = 0
+    !insertmacro SLD_Fatal "The installer could not prepare a safe registry view (security descriptor)."
+  ${EndIf}
+  System::Call '*(i 12, p r1, i 0) p .r2'
+  ; HKLM, REG_OPTION_VOLATILE, KEY_READ | KEY_WOW64_64KEY
+  StrCpy $3 0
+  System::Call 'advapi32::RegCreateKeyExW(p 0x80000002, w "${SLD_HKCU_STANDIN_KEY}", i 0, p 0, i 1, i 0x20119, p r2, *p .r0, *i .r3) i .r4'
+  System::Free $2
+  System::Call 'kernel32::LocalFree(p r1) p'
+  ; must be a key we just created (REG_CREATED_NEW_KEY), so certainly empty
+  ${If} $4 <> 0
+  ${OrIf} $3 <> 1
+    ${If} $4 = 0
+      System::Call 'advapi32::RegCloseKey(p r0) i'
+    ${EndIf}
+    !insertmacro SLD_Fatal "The installer could not prepare a safe registry view (error $4)."
+  ${EndIf}
+  System::Call 'advapi32::RegOverridePredefKey(p 0x80000001, p r0) i .r4'
+  ${If} $4 <> 0
+    System::Call 'advapi32::RegCloseKey(p r0) i'
+    !insertmacro SLD_Fatal "The installer could not prepare a safe registry view (error $4)."
+  ${EndIf}
+  StrCpy $SLD_HkcuStandIn $0
+  Pop $4
+  Pop $3
+  Pop $2
+  Pop $1
+  Pop $0
+FunctionEnd
+
+; Undoes SLD_HideCurrentUserHive. Safe to call when nothing is hidden.
+Function SLD_RestoreCurrentUserHive
+  ${If} $SLD_HkcuStandIn != ""
+    System::Call 'advapi32::RegOverridePredefKey(p 0x80000001, p 0) i'
+    System::Call 'advapi32::RegCloseKey(p $SLD_HkcuStandIn) i'
+    System::Call 'advapi32::RegDeleteKeyExW(p 0x80000002, w "${SLD_HKCU_STANDIN_KEY}", i 0x100, i 0) i'
+    StrCpy $SLD_HkcuStandIn ""
+  ${EndIf}
 FunctionEnd
 
 ; Push file; Call; Pop "" or a reason. A file with more than one name may be
