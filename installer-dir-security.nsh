@@ -318,8 +318,16 @@ Function SLD_AncestorsProblem
         ${ExitDo}
       ${EndIf}
     ${EndIf}
-    System::Call 'kernel32::GetFileAttributesW(w r2) i .r3'
-    ${If} $3 <> -1
+    System::Call 'kernel32::GetFileAttributesW(w r2) i .r3 ?e'
+    Pop $0
+    ${If} $3 = -1
+      ${If} $0 <> 2
+      ${AndIf} $0 <> 3
+        StrCpy $0 "$2 could not be examined (error $0)"
+        ${ExitDo}
+      ${EndIf}
+      StrCpy $0 ""
+    ${Else}
       Push "ancestor"
       Push $2
       Call SLD_DirProblem
