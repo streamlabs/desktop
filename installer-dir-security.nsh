@@ -21,9 +21,11 @@
 ;                          previous version's uninstaller that we cannot trust.
 ;   SLD_PrepareInstallDir  moves an untrusted $INSTDIR aside, removes empty
 ;                          untrusted parents, creates what is missing with a
-;                          protected descriptor, and holds $INSTDIR open so the
-;                          old uninstaller cannot delete it and let the template's
-;                          SetOutPath recreate it with inherited permissions.
+;                          protected descriptor (refusing any of it that someone
+;                          else created after the check), holds $INSTDIR open so
+;                          the old uninstaller cannot delete it and let the
+;                          template's SetOutPath recreate it with inherited
+;                          permissions, and checks the parents again.
 ;
 ; customInstall checks $INSTDIR again once the template's steps are done.
 ;
@@ -55,6 +57,8 @@
 
 Var SLD_InstDirAction   ; keep | create | unlink | quarantine
 Var SLD_RemovableTop    ; highest empty untrusted parent we will remove and recreate
+Var SLD_CreateBase      ; deepest judged parent; everything below it is ours to create
+Var SLD_AcceptedUnsafe  ; 1 if the user chose to install under an unprotected parent
 Var SLD_InstDirHandle   ; held from SLD_PrepareInstallDir to the end of customInstall
 
 !macro SLD_Fatal MESSAGE
@@ -365,6 +369,7 @@ Function SLD_CreateLockedDir
   Push $2
   Push $3
   Push $4
+  Push $5
   StrCpy $0 ""
   System::Call 'advapi32::ConvertStringSecurityDescriptorToSecurityDescriptorW(w "${SLD_LOCKED_DIR_SDDL}", i 1, *p .r2, p 0) i .r3'
   ${If} $3 = 0
@@ -373,12 +378,16 @@ Function SLD_CreateLockedDir
     ; SECURITY_ATTRIBUTES {nLength, lpSecurityDescriptor, bInheritHandle};
     ; 12 bytes because NSIS installers are 32-bit
     System::Call '*(i 12, p r2, i 0) p .r4'
-    System::Call 'kernel32::CreateDirectoryW(w r1, p r4) i .r3'
+    System::Call 'kernel32::CreateDirectoryW(w r1, p r4) i .r3 ?e'
+    Pop $5 ; GetLastError
     System::Free $4
     System::Call 'kernel32::LocalFree(p r2) p'
     ${If} $3 = 0
-      ; including "already exists": somebody else won the name
-      StrCpy $0 "$1 could not be created"
+      ${If} $5 = 183 ; ERROR_ALREADY_EXISTS
+        StrCpy $0 "$1 was created by someone else during the installation"
+      ${Else}
+        StrCpy $0 "$1 could not be created (error $5)"
+      ${EndIf}
     ${Else}
       Push "contents"
       Push $1
@@ -386,6 +395,7 @@ Function SLD_CreateLockedDir
       Pop $0
     ${EndIf}
   ${EndIf}
+  Pop $5
   Pop $4
   Pop $3
   Pop $2
@@ -394,22 +404,31 @@ Function SLD_CreateLockedDir
   Pop $1
 FunctionEnd
 
-; Push path; Call; Pop "" or a reason. Creates path and every missing parent,
-; each with the locked descriptor. Existing folders are left as they are; the
-; caller has already judged them.
-Function SLD_CreateLockedChain
+; Push base; Push path; Call; Pop "" or a reason. Creates path and every
+; folder between base and path, each with the locked descriptor.
+;
+; base is the deepest folder SLD_CheckInstallDir judged; nothing below it may
+; exist. Anything that does was made by somebody else after the check - while
+; the warning was on screen, or after SLD_PrepareInstallDir removed it - and
+; is never used, since creating our folders beneath it would leave the whole
+; installation under its owner's control.
+Function SLD_CreateLockedBelow
   Exch $1
+  Exch
+  Exch $2
   Push $0
-  Push $2
+  Push $3
   StrCpy $0 ""
-  System::Call 'kernel32::GetFileAttributesW(w r1) i .r2'
-  ${If} $2 = -1
+  ${If} $1 != $2
     Push $1
     Call SLD_ParentOf
-    Pop $2
-    ${If} $2 != ""
+    Pop $3
+    ${If} $3 == ""
+      StrCpy $0 "$1 is not inside $2"
+    ${Else}
       Push $2
-      Call SLD_CreateLockedChain
+      Push $3
+      Call SLD_CreateLockedBelow
       Pop $0
     ${EndIf}
     ${If} $0 == ""
@@ -418,8 +437,10 @@ Function SLD_CreateLockedChain
       Pop $0
     ${EndIf}
   ${EndIf}
-  Pop $2
+  Pop $3
   Exch $0
+  Exch
+  Pop $2
   Exch
   Pop $1
 FunctionEnd
@@ -635,6 +656,33 @@ Function SLD_CheckInstallDir
     StrCpy $4 $5
   ${Loop}
 
+  ; The deepest parent that will still be there when SLD_PrepareInstallDir
+  ; creates the rest. Only it and what is above it are judged below; every
+  ; folder beneath it must then be created by us (SLD_CreateLockedBelow).
+  ${If} $SLD_RemovableTop != ""
+    Push $SLD_RemovableTop
+    Call SLD_ParentOf
+    Pop $SLD_CreateBase
+  ${Else}
+    StrCpy $SLD_CreateBase $INSTDIR
+    ${Do}
+      Push $SLD_CreateBase
+      Call SLD_ParentOf
+      Pop $SLD_CreateBase
+      ${If} $SLD_CreateBase == ""
+        ${ExitDo}
+      ${EndIf}
+      System::Call 'kernel32::GetFileAttributesW(w "$SLD_CreateBase") i .r1'
+      ${If} $1 <> -1
+        ${ExitDo}
+      ${EndIf}
+    ${Loop}
+  ${EndIf}
+  ${If} $SLD_CreateBase == ""
+    !insertmacro SLD_Fatal "The drive for $INSTDIR does not exist."
+  ${EndIf}
+
+  StrCpy $SLD_AcceptedUnsafe 0
   ${If} $SLD_RemovableTop != ""
     Push $SLD_RemovableTop
   ${Else}
@@ -650,6 +698,7 @@ Function SLD_CheckInstallDir
     SetErrorLevel 2
     Quit
   sld_ci_accepted:
+    StrCpy $SLD_AcceptedUnsafe 1
   ${EndIf}
 
   Pop $6
@@ -721,11 +770,14 @@ Function SLD_PrepareInstallDir
     ${Loop}
   ${EndIf}
 
-  Push $INSTDIR
-  Call SLD_CreateLockedChain
-  Pop $0
-  ${If} $0 != ""
-    !insertmacro SLD_Fatal "The installation folder could not be set up safely: $0."
+  ${If} $SLD_InstDirAction != "keep"
+    Push $SLD_CreateBase
+    Push $INSTDIR
+    Call SLD_CreateLockedBelow
+    Pop $0
+    ${If} $0 != ""
+      !insertmacro SLD_Fatal "The installation folder could not be set up safely: $0."
+    ${EndIf}
   ${EndIf}
 
   ; Kept or created, it must pass now.
@@ -751,6 +803,20 @@ Function SLD_PrepareInstallDir
     !insertmacro SLD_Fatal "The installation folder $INSTDIR could not be opened."
   ${EndIf}
   StrCpy $SLD_InstDirHandle $0
+
+  ; The chain as it stands now, with $INSTDIR held: the folders we created are
+  ; locked, and protected parents cannot have changed since, so this only
+  ; fails if something moved underneath us. Skipped when the user already
+  ; chose to install under an unprotected parent - it would fail again for
+  ; the reason they accepted.
+  ${If} $SLD_AcceptedUnsafe != 1
+    Push $INSTDIR
+    Call SLD_AncestorsProblem
+    Pop $0
+    ${If} $0 != ""
+      !insertmacro SLD_Fatal "The installation folder could not be set up safely: $0."
+    ${EndIf}
+  ${EndIf}
 
   SetOutPath $INSTDIR
 
