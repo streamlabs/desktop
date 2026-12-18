@@ -14,11 +14,15 @@
 ; and the VC++ download run, and whoever can rename a parent folder can put a
 ; tree of their own at the same path. So, before anything is extracted:
 ;
-;   SLD_CheckInstallDir    read-only. Decides what to do with $INSTDIR and checks
-;                          every existing parent; asks before installing under a
-;                          parent that other accounts can rename or re-permission.
+;   SLD_CheckInstallDir    read-only. Decides what to do with $INSTDIR - kept only
+;                          if it and everything in it are admin-only, with no
+;                          links - and checks every existing parent; asks before
+;                          installing under a parent that other accounts can
+;                          rename or re-permission.
 ;   SLD_GateOldUninstaller (installer.nsh) stops electron-builder from running a
-;                          previous version's uninstaller that we cannot trust.
+;                          previous version's uninstaller that we cannot trust,
+;                          including one whose tree it would walk is not
+;                          admin-only throughout.
 ;   SLD_PrepareInstallDir  moves an untrusted $INSTDIR aside, removes empty
 ;                          untrusted parents, creates what is missing with a
 ;                          protected descriptor (refusing any of it that someone
@@ -59,6 +63,7 @@ Var SLD_InstDirAction   ; keep | create | unlink | quarantine
 Var SLD_RemovableTop    ; highest empty untrusted parent we will remove and recreate
 Var SLD_CreateBase      ; deepest judged parent; everything below it is ours to create
 Var SLD_AcceptedUnsafe  ; 1 if the user chose to install under an unprotected parent
+Var SLD_TrustedTree     ; a folder whose whole tree SLD_TreeProblem passed (walked once)
 Var SLD_InstDirHandle   ; held from SLD_PrepareInstallDir to the end of customInstall
 
 !macro SLD_Fatal MESSAGE
@@ -326,6 +331,109 @@ Function SLD_AncestorsProblem
   Pop $1
 FunctionEnd
 
+; Push file; Call; Pop "" or a reason. A file with more than one name may be
+; the same file as one outside the tree, which writing to it here would
+; change - extraction overwrites in place.
+Function SLD_LinkProblem
+  Exch $1
+  Push $0
+  Push $2
+  Push $3
+  Push $4
+  StrCpy $0 ""
+  ; FILE_READ_ATTRIBUTES, share everything, OPEN_EXISTING,
+  ; FILE_FLAG_OPEN_REPARSE_POINT
+  System::Call 'kernel32::CreateFileW(w r1, i 0x80, i 7, p 0, i 3, i 0x00200000, p 0) p .r2'
+  ${If} $2 = -1
+  ${OrIf} $2 = 0
+    StrCpy $0 "$1 could not be opened"
+  ${Else}
+    ; BY_HANDLE_FILE_INFORMATION, 52 bytes; nNumberOfLinks is the 11th DWORD
+    System::Call '*(i,i,i,i,i,i,i,i,i,i,i,i,i) p .r3'
+    System::Call 'kernel32::GetFileInformationByHandle(p r2, p r3) i .r4'
+    ${If} $4 = 0
+      StrCpy $0 "$1 could not be examined"
+    ${Else}
+      System::Call '*$3(i,i,i,i,i,i,i,i,i,i, i .r4)'
+      ${If} $4 > 1
+        StrCpy $0 "$1 is linked to another file ($4 names)"
+      ${EndIf}
+    ${EndIf}
+    System::Free $3
+    System::Call 'kernel32::CloseHandle(p r2)'
+  ${EndIf}
+  Pop $4
+  Pop $3
+  Pop $2
+  Exch $0
+  Exch
+  Pop $1
+FunctionEnd
+
+; Push dir; Call; Pop "" or the first reason something below dir (not dir
+; itself) cannot be trusted: every entry must pass the "contents" check
+; (which also refuses junctions and symbolic links) and every file must have
+; a single name. Never follows a reparse point - finding one is a reason.
+;
+; A locked-down top folder says nothing about what is below it: entries can
+; carry their own permissions, and anything planted while the folder was
+; writable stays after it is locked. Elevated extraction writes into the
+; tree, and the old uninstaller walks it (electron-builder's atomicRMDir
+; descends through junctions) moving files out of wherever it leads.
+;
+; Recursion keeps one FindFirst handle per level in $3, restored on return.
+Function SLD_TreeProblem
+  Exch $1
+  Push $0
+  Push $2
+  Push $3
+  Push $4
+  Push $5
+  StrCpy $0 ""
+  ClearErrors
+  FindFirst $3 $4 "$1\*"
+  ${If} ${Errors}
+    StrCpy $0 "$1 could not be listed"
+  ${Else}
+    ${DoWhile} $4 != ""
+      ${If} $4 != "."
+      ${AndIf} $4 != ".."
+        StrCpy $5 "$1\$4"
+        Push "contents"
+        Push $5
+        Call SLD_DirProblem
+        Pop $0
+        ${If} $0 != ""
+          ${ExitDo}
+        ${EndIf}
+        System::Call 'kernel32::GetFileAttributesW(w r5) i .r2'
+        IntOp $2 $2 & 0x10 ; FILE_ATTRIBUTE_DIRECTORY
+        ${If} $2 <> 0
+          Push $5
+          Call SLD_TreeProblem
+        ${Else}
+          Push $5
+          Call SLD_LinkProblem
+        ${EndIf}
+        Pop $0
+        ${If} $0 != ""
+          ${ExitDo}
+        ${EndIf}
+      ${EndIf}
+      FindNext $3 $4
+    ${Loop}
+    FindClose $3
+  ${EndIf}
+  ClearErrors
+  Pop $5
+  Pop $4
+  Pop $3
+  Pop $2
+  Exch $0
+  Exch
+  Pop $1
+FunctionEnd
+
 ; Push dir; Push name; Call; Pop 1 if dir contains nothing but name (pass ""
 ; to ask whether it is empty), else 0. 0 as well if it cannot be listed.
 Function SLD_HasOnlyEntry
@@ -527,6 +635,14 @@ Function SLD_UninstallerProblem
   ${If} $0 != ""
     Goto sld_up_done
   ${EndIf}
+  ${If} $3 != $SLD_TrustedTree
+    Push $3
+    Call SLD_TreeProblem
+    Pop $0
+    ${If} $0 != ""
+      Goto sld_up_done
+    ${EndIf}
+  ${EndIf}
 
   ${If} $2 != ""
     Push $2
@@ -551,6 +667,15 @@ Function SLD_UninstallerProblem
     Push $2
     Call SLD_AncestorsProblem
     Pop $0
+    ${If} $0 != ""
+      Goto sld_up_done
+    ${EndIf}
+    ${If} $2 != $SLD_TrustedTree
+    ${AndIf} $2 != $3
+      Push $2
+      Call SLD_TreeProblem
+      Pop $0
+    ${EndIf}
   ${EndIf}
 
 sld_up_done:
@@ -602,6 +727,15 @@ Function SLD_CheckInstallDir
       Push $INSTDIR
       Call SLD_DirProblem
       Pop $2
+      ${If} $2 == ""
+        ; Extraction writes into whatever is already in there.
+        Push $INSTDIR
+        Call SLD_TreeProblem
+        Pop $2
+        ${If} $2 == ""
+          StrCpy $SLD_TrustedTree $INSTDIR
+        ${EndIf}
+      ${EndIf}
       ${If} $2 == ""
         StrCpy $SLD_InstDirAction "keep"
         StrCpy $3 0
