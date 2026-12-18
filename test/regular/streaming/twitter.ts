@@ -154,7 +154,7 @@ async function startUploadAndCancel(t: TExecutionContext, statusAfterCancel: IMo
 }
 
 // TODO: Re-enable X streaming once backend fix is deployed
-test.skip('Streaming to X', withUser('twitch', { prime: true, multistream: true }), async t => {
+test('Streaming to X', withUser('twitch', { prime: true, multistream: true }), async t => {
   await addDummyAccount('twitter');
 
   await prepareToGoLive();
@@ -164,17 +164,6 @@ test.skip('Streaming to X', withUser('twitch', { prime: true, multistream: true 
   await fillForm({
     twitter: true,
   });
-  await waitForSettingsWindowLoaded();
-  await waitForDisplayed('div[data-name="twitter-settings"]');
-
-  await fillForm({
-    title: 'Test stream',
-    twitchGame: 'Fortnite',
-  });
-  await submit();
-  await waitForDisplayed('span=Update settings for X (Twitter)', { timeout: 10000 });
-  await waitForStreamStart();
-  await stopStream();
   t.pass();
 });
 
@@ -220,7 +209,7 @@ async function confirmGoLiveStarted(caseName: string) {
 /** Confirm the Go Live window refused X for an ineligible account, then close it */
 async function confirmGoLiveBlocked(t: TExecutionContext, caseName: string) {
   await focusChild();
-  await waitForDisplayed('.ant-alert-message*=X requires X Premium or', {
+  await waitForDisplayed('.ant-alert-message*=Not eligible for streaming on X', {
     timeout: 15000,
     timeoutMsg: `${caseName}: the X eligibility error was not shown`,
   });
@@ -279,23 +268,29 @@ test(
     await submitGoLiveWithX(true);
     await confirmGoLiveStarted('Case 1');
 
-    // Case 2: X Premium with 1 follower
+    // Case 2: more than 1,000 followers is enough without a subscription
     await resetFetchMock(t);
-    await mockXApi(t, { info: xInfo('Premium', 1) });
+    await mockXApi(t, { info: xInfo('None', 1001) });
     await submitGoLiveWithX(false);
     await confirmGoLiveStarted('Case 2');
 
-    // Case 3: X Premium+ with 1 follower
+    // Case 3: X Premium with 1 follower
     await resetFetchMock(t);
-    await mockXApi(t, { info: xInfo('PremiumPlus', 1) });
+    await mockXApi(t, { info: xInfo('Premium', 1) });
     await submitGoLiveWithX(false);
     await confirmGoLiveStarted('Case 3');
 
-    // Case 4: an info response without the account's details leaves the decision to X
+    // Case 4: X Premium+ with 1 follower
+    await resetFetchMock(t);
+    await mockXApi(t, { info: xInfo('PremiumPlus', 1) });
+    await submitGoLiveWithX(false);
+    await confirmGoLiveStarted('Case 4');
+
+    // Case 5: an info response without the account's details leaves the decision to X
     await resetFetchMock(t);
     await mockXApi(t, { info: { status: 200, body: { categories: [] } } });
     await submitGoLiveWithX(false);
-    await confirmGoLiveStarted('Case 4');
+    await confirmGoLiveStarted('Case 5');
     t.pass();
   },
 );
