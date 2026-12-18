@@ -291,12 +291,7 @@ export class TwitterPlatformService
       console.log('[X API] error result:', JSON.stringify(result, null, 2));
       console.log('result.data.reason', result?.data?.reason);
       if (result?.data?.reason === 'not_eligible') {
-        this.throwNotEligible(
-          e,
-          $t(
-            'X team is looking into the error but the initial feedback we received is that it might be due to revoking streaming access from your account. You may need to reach out to the platform support to see why this could happen',
-          ),
-        );
+        this.throwNotEligible(e);
       }
 
       throw e;

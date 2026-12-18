@@ -356,12 +356,10 @@ export const errorTypes = {
   },
   X_ACCOUNT_NOT_ELIGIBLE: {
     get message() {
-      return $t(
-        'X team is looking into the error but the initial feedback we received is that it might be due to revoking streaming access from your account. You may need to reach out to the platform support to see why this could happen',
-      );
+      return $t('Not eligible for streaming on X');
     },
     get action() {
-      return 'contact X support for assistance';
+      return 'X team is looking into the error but the initial feedback we received is that it might be due to revoking streaming access from your account. You may need to reach out to the platform support to see why this could happen';
     },
   },
   KICK_SCOPE_OUTDATED: {
