@@ -493,15 +493,12 @@ Function SLD_UninstallerProblem
   ${If} $0 != ""
     Goto sld_up_done
   ${EndIf}
-  System::Call 'kernel32::GetFileAttributesW(w r1) i .r4'
-  ${If} $4 <> -1
-    Push "contents"
-    Push $1
-    Call SLD_DirProblem
-    Pop $0
-    ${If} $0 != ""
-      Goto sld_up_done
-    ${EndIf}
+  Push "contents"
+  Push $1
+  Call SLD_DirProblem
+  Pop $0
+  ${If} $0 != ""
+    Goto sld_up_done
   ${EndIf}
   Push $3
   Call SLD_AncestorsProblem
