@@ -288,8 +288,15 @@ export class TwitterPlatformService
       this.setPlatformContext('twitter');
     } catch (e: unknown) {
       const result = (e as any)?.result;
+      console.log('[X API] error result:', JSON.stringify(result, null, 2));
+      console.log('result.data.reason', result?.data?.reason);
       if (result?.data?.reason === 'not_eligible') {
-        this.throwNotEligible(e, result.message);
+        this.throwNotEligible(
+          e,
+          $t(
+            'X team is looking into the error but the initial feedback we received is that it might be due to revoking streaming access from your account. You may need to reach out to the platform support to see why this could happen',
+          ),
+        );
       }
 
       throw e;
@@ -497,18 +504,18 @@ export class TwitterPlatformService
     const info: ITwitterInfoResponse | undefined = await jfetch<ITwitterInfoResponse>(
       new Request(url, { headers }),
     ).catch(e => {
-      console.warn('Error fetching X info: ', e);
+      console.error('Error fetching X info: ', e);
       return undefined;
     });
 
-    const user = info?.user;
-    const userNeedsRemerge = !!user && X_REQUIRED_USER_FIELDS.some(field => user[field] === null);
-
-    // TODO: Remove logging once debugging follower count and subscription status handling is complete
-    console.log('[X] fetched user', JSON.stringify(info, null, 2));
-
-    if (info?.reauth_required || userNeedsRemerge) {
+    if (info?.reauth_required) {
       throwStreamError('X_SCOPE_OUTDATED', { platform: 'twitter' });
+    }
+
+    // Check for null user fields, which indicate missing data from the backend.
+    const missingUserFields = this.validateRequired(X_REQUIRED_USER_FIELDS, info?.user);
+    if (missingUserFields.length) {
+      console.error('[X] `twitter/info` is missing user data: ', missingUserFields.join(', '));
     }
 
     // Checked in beforeGoLive, so a multistream can bypass X. Without a follower count,
@@ -654,15 +661,14 @@ export class TwitterPlatformService
 
   /** Warn that the X account can't go live, with a link to X's help, and throw */
   private throwNotEligible(e?: unknown, message?: string): never {
-    const error = createStreamError('X_PREMIUM_ACCOUNT_REQUIRED', {
+    const error = createStreamError('X_ACCOUNT_NOT_ELIGIBLE', {
       ...(e as any),
       platform: 'twitter',
       reason: 'not_eligible',
     });
-    if (message) error.message = message;
 
     this.postNotification(
-      error.message,
+      message ?? error.message,
       ENotificationType.WARNING,
       this.jsonrpcService.createRequest(Service.getResourceId(this), 'openStreamIneligibleHelp'),
     );

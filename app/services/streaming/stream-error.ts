@@ -354,6 +354,16 @@ export const errorTypes = {
       return $t('unlink and re-merge X account, then restart Desktop');
     },
   },
+  X_ACCOUNT_NOT_ELIGIBLE: {
+    get message() {
+      return $t(
+        'X team is looking into the error but the initial feedback we received is that it might be due to revoking streaming access from your account. You may need to reach out to the platform support to see why this could happen',
+      );
+    },
+    get action() {
+      return 'contact X support for assistance';
+    },
+  },
   KICK_SCOPE_OUTDATED: {
     get message() {
       return $t('Failed to update Kick account. Please unlink and reconnect your Kick account.');
