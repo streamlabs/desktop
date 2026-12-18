@@ -1,4 +1,100 @@
 !include MUI2.nsh
+!include "installer-dir-security.nsh"
+
+; Defining customCheckAppRunning makes allowOnlyOneInstallerInstance.nsh skip
+; these, but the stock check we still run below needs them - in the
+; uninstaller too, whose un.checkAppRunning inserts the same macro.
+!include "getProcessInfo.nsh"
+Var pid
+
+; Stops electron-builder's uninstallOldVersion from running the uninstaller
+; that ROOT_KEY's UNINSTALL_KEY names when we cannot trust it: it runs that
+; elevated, and recursively deletes the old InstallLocation. With no
+; UninstallString it skips the old version. registryAddInstallInfo writes a
+; fresh one after the install.
+;
+; HKLM only. The template reads the value again later, which is safe there -
+; only administrators can write it - but not in HKEY_CURRENT_USER, which any
+; process of this user can rewrite in between. Per-user uninstallers are
+; hidden from the template instead (customUnInstallCheck below).
+!macro SLD_GateOldUninstaller ROOT_KEY UNINSTALL_KEY
+  ReadRegStr $1 ${ROOT_KEY} "${UNINSTALL_KEY}" UninstallString
+  ${If} $1 != ""
+    ReadRegStr $2 ${ROOT_KEY} "${INSTALL_REGISTRY_KEY}" InstallLocation
+    Push $2
+    Push $1
+    Call SLD_UninstallerProblem
+    Pop $0
+    ${If} $0 != ""
+      DetailPrint "Not running the previous version's uninstaller: $0"
+      ClearErrors
+      DeleteRegValue ${ROOT_KEY} "${UNINSTALL_KEY}" UninstallString
+      ${If} ${Errors}
+        !insertmacro SLD_Fatal "The unsafe previous uninstaller entry could not be disabled. The installation has been stopped."
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+; The only hook electron-builder runs before uninstallOldVersion and before
+; extracting into $INSTDIR (installSection.nsh). Replacing it means running the
+; stock running-app check ourselves. See installer-dir-security.nsh.
+!macro customCheckAppRunning
+  !insertmacro IS_POWERSHELL_AVAILABLE
+  !insertmacro _CHECK_APP_RUNNING
+
+  !ifndef BUILD_UNINSTALLER
+    Push $0
+    Push $1
+    Push $2
+
+    Call SLD_CheckInstallDir
+
+    !insertmacro SLD_GateOldUninstaller SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}"
+    !ifdef UNINSTALL_REGISTRY_KEY_2
+      !insertmacro SLD_GateOldUninstaller SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY_2}"
+    !endif
+
+    Call SLD_PrepareInstallDir
+
+    ; SLD_CheckInstallDir may have normalized $INSTDIR
+    StrCpy $appExe "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
+
+    Pop $2
+    Pop $1
+    Pop $0
+  !endif
+!macroend
+
+; electron-builder's handleUninstallResult, unchanged: defining either hook
+; below replaces it.
+!macro SLD_DefaultUninstallResult
+  ${If} ${Errors}
+    DetailPrint `Uninstall was not successful. Not able to launch uninstaller!`
+  ${ElseIf} $R0 != 0
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(uninstallFailed): $R0" /SD IDOK
+    DetailPrint `Uninstall was not successful. Uninstaller error code: $R0.`
+    SetErrorLevel 2
+    Quit
+  ${EndIf}
+!macroend
+
+; installSection.nsh runs, in order: uninstallOldVersion SHELL_CONTEXT, this,
+; uninstallOldVersion HKEY_CURRENT_USER, customUnInstallCheckCurrentUser. So
+; HKEY_CURRENT_USER is hidden for exactly the per-user step and restored
+; before anything else (extraction resolves $LOCALAPPDATA through it).
+; See SLD_HideCurrentUserHive.
+!macro customUnInstallCheck
+  !insertmacro SLD_DefaultUninstallResult
+  ${If} $installMode == "all"
+    Call SLD_HideCurrentUserHive
+  ${EndIf}
+!macroend
+
+!macro customUnInstallCheckCurrentUser
+  Call SLD_RestoreCurrentUserHive
+  !insertmacro SLD_DefaultUninstallResult
+!macroend
 
 ; Only ever for a file we just wrote. On one we merely found, this would make
 ; somebody else's file look administrator-installed to the app, which decides
@@ -108,6 +204,25 @@
 !macroend
 
 !macro customInstall
+  ; Normally already done by customUnInstallCheckCurrentUser.
+  Call SLD_RestoreCurrentUserHive
+
+  ; Everything since customCheckAppRunning ran - the old uninstaller, the
+  ; template's SetOutPath, extraction - happened with $INSTDIR held open. If it
+  ; is no longer the locked-down directory we made (or if customCheckAppRunning
+  ; was skipped, as it is for a UAC inner instance), stop here rather than
+  ; finish an install that administrators would run from an unprotected place.
+  Push "contents"
+  Push "$INSTDIR"
+  Call SLD_DirProblem
+  Pop $0
+  ${If} $0 != ""
+    DetailPrint "Installation folder is not protected: $0"
+    MessageBox MB_OK|MB_ICONSTOP "The installation folder is not protected: $0.$\r$\n$\r$\nThe installation has been stopped." /SD IDOK
+    SetErrorLevel 2
+    Abort
+  ${EndIf}
+
   ; Download to the secure NSIS temp dir (not user-writable) to prevent
   ; binary planting / privilege escalation if $INSTDIR is a world-writable path.
   InitPluginsDir
@@ -183,7 +298,7 @@
     ; %ProgramData% inherits an entry letting users create files in it, and that
     ; would stand for as long as it takes to spawn icacls. A failure here means
     ; somebody won the name after quarantine, and must not be repaired in place.
-    System::Call 'advapi32::ConvertStringSecurityDescriptorToSecurityDescriptorW(w "O:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FRFX;;;BU)(A;OICI;FRFX;;;AC)(A;OICI;FRFX;;;S-1-15-2-2)", i 1, *p .r13, p 0) i .s'
+    System::Call 'advapi32::ConvertStringSecurityDescriptorToSecurityDescriptorW(w "${SLD_LOCKED_DIR_SDDL}", i 1, *p .r13, p 0) i .s'
     Pop $R8
     ${If} $R8 == 0
       DetailPrint "Could not build the hook directory descriptor"
@@ -278,6 +393,11 @@
   FileOpen $0 "$INSTDIR\installername" w
   FileWrite $0 $EXEFILE
   FileClose $0
+
+  ${If} $SLD_InstDirHandle != ""
+    System::Call 'kernel32::CloseHandle(p $SLD_InstDirHandle)'
+    StrCpy $SLD_InstDirHandle ""
+  ${EndIf}
 !macroend
 
 ; Custom uninstall welcome page
