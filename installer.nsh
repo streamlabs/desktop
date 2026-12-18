@@ -22,7 +22,11 @@ Var pid
     Pop $0
     ${If} $0 != ""
       DetailPrint "Not running the previous version's uninstaller: $0"
+      ClearErrors
       DeleteRegValue ${ROOT_KEY} "${UNINSTALL_KEY}" UninstallString
+      ${If} ${Errors}
+        !insertmacro SLD_Fatal "The unsafe previous uninstaller entry could not be disabled. The installation has been stopped."
+      ${EndIf}
     ${EndIf}
   ${EndIf}
 !macroend
