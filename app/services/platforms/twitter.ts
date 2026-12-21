@@ -17,7 +17,12 @@ import { TDisplayType } from 'services/settings-v2';
 import { ENotificationType } from '../notifications';
 import { JsonrpcService } from '../api/jsonrpc';
 import * as remote from '@electron/remote';
-import { IXAccountType, NO_X_ACCOUNT_TYPE, TwitterUploader } from './twitter/uploader';
+import {
+  IXAccountType,
+  NO_X_ACCOUNT_TYPE,
+  NON_PREMIUM_SUBSCRIPTION_TYPES,
+  TwitterUploader,
+} from './twitter/uploader';
 import { lazyModule } from 'util/lazy-module';
 import { $t } from 'services/i18n';
 
@@ -29,6 +34,7 @@ interface ITwitterServiceState extends IPlatformState {
   categories: ITwitterCategory[];
   /** Set by refreshAccountType, which the X post form calls when it opens */
   accountType: IXAccountType;
+  goLiveEligible: boolean;
 }
 
 export enum ETwitterChatType {
@@ -100,7 +106,27 @@ interface ITwitterInfoResponse {
   categories?: { id: string | number; name: string }[];
   /** Core sets this when the linked X account has to be re-merged, e.g. for a new scope */
   reauth_required?: boolean;
+  user?: {
+    subscription_type?: string | null;
+    protected?: boolean | null;
+    public_metrics?: { followers_count?: number } | null;
+    verified?: boolean | null;
+    verified_type?: string | null;
+    is_identity_verified?: boolean | null;
+  };
 }
+
+const X_REQUIRED_USER_FIELDS = [
+  'subscription_type',
+  'protected',
+  'public_metrics',
+  'verified',
+  'verified_type',
+  'is_identity_verified',
+] as const;
+
+/** X lets an account go live with X Premium or at least this many followers */
+const X_GO_LIVE_MIN_FOLLOWERS = 1000;
 
 /** Most X endpoints on core wrap their payload in this. stream/start does not. */
 interface ITwitterCoreResponse<TData> {
@@ -151,6 +177,7 @@ export class TwitterPlatformService
     gameName: '',
     categories: [],
     accountType: NO_X_ACCOUNT_TYPE,
+    goLiveEligible: false,
   };
 
   readonly capabilities = new Set<TPlatformCapability>([
@@ -211,6 +238,18 @@ export class TwitterPlatformService
   }
 
   async beforeGoLive(goLiveSettings: IGoLiveSettings, context: TDisplayType) {
+    const isStreamShift =
+      goLiveSettings.streamShift && this.streamingService.views.shouldSwitchStreams;
+
+    // Before the test-mode stub, so e2e tests can cover it. A Stream Shift onto X is already live
+    // there, so the account has streaming access and isn't checked.
+    if (!isStreamShift && !this.state.goLiveEligible) {
+      // Going live without the Go Live window skips prepopulate, so the result can be from an
+      // earlier attempt. Fetch it again before refusing.
+      await this.prepopulateInfo();
+      if (!this.state.goLiveEligible) this.throwNotEligible();
+    }
+
     if (Utils.isTestMode()) {
       // TODO: refactor to use the settings object instead of hardcoding values
       // For testing purposes only: the Multistream server rejects a relay target with an empty ingest and stream key
@@ -221,7 +260,7 @@ export class TwitterPlatformService
       return;
     }
 
-    if (goLiveSettings.streamShift && this.streamingService.views.shouldSwitchStreams) {
+    if (isStreamShift) {
       await this.setupStreamShiftStream(goLiveSettings);
       return;
     }
@@ -249,24 +288,12 @@ export class TwitterPlatformService
       this.setPlatformContext('twitter');
     } catch (e: unknown) {
       const result = (e as any)?.result;
+      console.log('[X API] error result:', JSON.stringify(result, null, 2));
+      console.log('result.data.reason', result?.data?.reason);
       if (result?.data?.reason === 'not_eligible') {
-        const error = createStreamError('X_PREMIUM_ACCOUNT_REQUIRED', {
-          ...(e as any),
-          platform: 'twitter',
-          reason: 'not_eligible',
-        });
-        if (result.message) error.message = result.message;
-
-        this.notificationsService.push({
-          type: ENotificationType.WARNING,
-          message: error.message,
-          action: this.jsonrpcService.createRequest(
-            Service.getResourceId(this),
-            'openStreamIneligibleHelp',
-          ),
-        });
-        throw error;
+        this.throwNotEligible(e);
       }
+
       throw e;
     }
   }
@@ -472,13 +499,29 @@ export class TwitterPlatformService
     const info: ITwitterInfoResponse | undefined = await jfetch<ITwitterInfoResponse>(
       new Request(url, { headers }),
     ).catch(e => {
-      console.warn('Error fetching X info: ', e);
+      console.error('Error fetching X info: ', e);
       return undefined;
     });
 
     if (info?.reauth_required) {
       throwStreamError('X_SCOPE_OUTDATED', { platform: 'twitter' });
     }
+
+    // Check for null user fields, which indicate missing data from the backend.
+    const missingUserFields = this.validateRequired(X_REQUIRED_USER_FIELDS, info?.user);
+    if (missingUserFields.length) {
+      console.error('[X] `twitter/info` is missing user data: ', missingUserFields.join(', '));
+    }
+
+    // Checked in beforeGoLive, so a multistream can bypass X. Without a follower count,
+    // leave the decision to stream/start.
+    const followers = info?.user?.public_metrics?.followers_count;
+    const isEligible =
+      followers === undefined ||
+      followers >= X_GO_LIVE_MIN_FOLLOWERS ||
+      !NON_PREMIUM_SUBSCRIPTION_TYPES.includes(info?.user?.subscription_type ?? '');
+
+    this.SET_GO_LIVE_ELIGIBLE(isEligible);
 
     // The default list shown while the category field is empty. Searching fetches the rest.
     if (!this.state.categories.length && info?.categories) {
@@ -609,6 +652,27 @@ export class TwitterPlatformService
   @mutation()
   SET_ACCOUNT_TYPE(accountType: IXAccountType) {
     this.state.accountType = accountType;
+  }
+
+  /** Warn that the X account can't go live, with a link to X's help, and throw */
+  private throwNotEligible(e?: unknown, message?: string): never {
+    const error = createStreamError('X_ACCOUNT_NOT_ELIGIBLE', {
+      ...(e as any),
+      platform: 'twitter',
+      reason: 'not_eligible',
+    });
+
+    this.postNotification(
+      message ?? error.message,
+      ENotificationType.WARNING,
+      this.jsonrpcService.createRequest(Service.getResourceId(this), 'openStreamIneligibleHelp'),
+    );
+    throw error;
+  }
+
+  @mutation()
+  SET_GO_LIVE_ELIGIBLE(eligible: boolean) {
+    this.state.goLiveEligible = eligible;
   }
 
   openStreamIneligibleHelp() {
