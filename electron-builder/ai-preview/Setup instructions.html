@@ -66,7 +66,8 @@
     <ol>
       <li>Run <b>Streamlabs Desktop AI Preview Setup.exe</b>. This test build isn't signed, so if Windows warns you, click <b>More info → Run anyway</b>, then approve the admin prompt.</li>
       <li>Open <b>NVIDIA Broadcast</b> first, then <b>Streamlabs Desktop AI Preview</b>.</li>
-      <li>In Streamlabs, open <b>Settings → AI Agents</b>. All four checks should be green.</li>
+      <li>In Streamlabs, open <b>Settings → AI Agents</b> and turn on <b>Enable AI agent connection</b>. The first time, it downloads the connection (about 1 MB, so this needs internet), then shows “Agent connection running”. It stays on from then on.</li>
+      <li>Check that “Hermes is installed” and “NVIDIA Broadcast found” are green.</li>
       <li>Click <b>Connect Hermes</b> and wait for “Done” (up to a minute). Leave “Make default profile in Hermes” off unless you want Hermes to always open on this profile.</li>
     </ol>
   </section>
@@ -97,7 +98,7 @@
     <div class="table-wrap">
       <table>
         <tr><th>The agent says it can't reach Streamlabs, or does odd things</th><td>Settings → AI Agents → <b>Reconnect Hermes</b>, then start a new chat in Hermes.</td></tr>
-        <tr><th>“Agent connection is not running”</th><td>Quit Streamlabs completely and open it again.</td></tr>
+        <tr><th>The agent connection shows an error, or is off</th><td>Settings → AI Agents: make sure <b>Enable AI agent connection</b> is on, then click <b>Try again</b>. The first start needs internet. If it still fails, quit Streamlabs completely and open it again.</td></tr>
         <tr><th>Webcam effects don't work</th><td>Quit Streamlabs, make sure NVIDIA Broadcast is open, reopen Streamlabs, then Reconnect Hermes.</td></tr>
         <tr><th>Gameplay shows the wrong device, or “Looking for a game”</th><td>Tell the agent which capture card to use, by name: “use the Live Gamer for gameplay”. The name is in Windows' Camera list.</td></tr>
         <tr><th>The webcam opens the wrong camera</th><td>The agent uses the camera picked in Streamlabs setup (for example NVIDIA Broadcast). You can also ask: “switch my webcam to NVIDIA Broadcast”.</td></tr>

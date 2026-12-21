@@ -190,14 +190,29 @@ const WIDGET_TYPE_ALERT_BOX = 0;
  */
 const GAME_CAPTURE_SETTINGS = { capture_mode: 'auto' };
 
+/**
+ * KEY ORDER IS PART OF THE CONTRACT. llama.cpp (Hermes' local runtime) constrains tool-call JSON
+ * with a grammar built from this schema, and that grammar only accepts optional keys in the
+ * order declared here: once the model has written a key, every key declared before it is gone.
+ * With "text" declared before "kind", a model writing {"role", "kind", "text"} had its words
+ * cut off and was steered into unrelated keys instead. So the order follows how models write
+ * an item: what it is (role), what it shows (kind, text, emoji, animate, game, device, widget,
+ * url, window, monitor, color), then where it goes (anchor, width_percent, size, flush). Keep
+ * examples in descriptions and SKILL.md in this order too -- scripts/check-tool-schemas.ts
+ * checks them.
+ *
+ * "role" is REQUIRED for the same reason: the grammar puts required keys first, so every item
+ * starts with its role. When it was optional, a model that happened to open an item with
+ * another key ({"kind": ...} at temperature 1) could no longer write "role" at all, and the
+ * grammar pushed it into a later key instead: {"role": "game", "device": "this PC"} came out
+ * as {"device": "this PC", "flush": true}, which read as a webcam.
+ */
 const itemSchema = z.object({
   role: z
     .enum(ROLES)
-    .optional()
     .describe(
-      'Can be left out when obvious: an item with "emoji" is a sticker, with "game" a game ' +
-        'capture, with "text" a text label. ' +
-        'background = full-screen color block; game = the gameplay, shared by all scenes: from ' +
+      'What the item is. ' +
+        'background =full-screen color block; game = the gameplay, shared by all scenes: from ' +
         'a capture card when one is connected (a console or another PC), otherwise game ' +
         'capture on this PC, which shows a "Looking for a game" placeholder until the game ' +
         'runs, then captures it automatically; ' +
@@ -207,7 +222,6 @@ const itemSchema = z.object({
         '("widget": chat, events, a goal, viewer_count...); browser = a web page ("url"); ' +
         'window = one app window ("window": the app name); display = the whole screen.',
     ),
-  text: z.string().optional().describe('For role "text": the words to show.'),
   kind: z
     .enum(['title', 'subtitle', 'label'])
     .optional()
@@ -216,22 +230,11 @@ const itemSchema = z.object({
         'one per scene), subtitle = a supporting line, label = a small tag. Sets the size ' +
         'unless "size" is given.',
     ),
+  text: z.string().optional().describe('For role "text": the words to show.'),
   emoji: z
     .string()
     .optional()
     .describe('For role "sticker": one to three emoji, e.g. "🌸", "✨", "🎮💜".'),
-  widget: z
-    .enum(WIDGET_NAMES)
-    .optional()
-    .describe(
-      'For role "widget": which Streamlabs widget (chat = the chat box, events = recent follows/subs).',
-    ),
-  url: z.string().optional().describe('For role "browser": the web page address.'),
-  window: z
-    .string()
-    .optional()
-    .describe('For role "window": the app or window title to capture, e.g. "Discord", "Spotify".'),
-  monitor: z.number().optional().describe('For role "display": which screen, 0 = main.'),
   animate: z
     .enum(STICKER_ANIMATIONS)
     .optional()
@@ -247,6 +250,18 @@ const itemSchema = z.object({
         'automatically. Giving it switches the gameplay in EVERY scene (it is shared); to ' +
         'switch, call add_to_scene with {"role": "game", "device": ...} on one gameplay scene.',
     ),
+  widget: z
+    .enum(WIDGET_NAMES)
+    .optional()
+    .describe(
+      'For role "widget": which Streamlabs widget (chat = the chat box, events = recent follows/subs).',
+    ),
+  url: z.string().optional().describe('For role "browser": the web page address.'),
+  window: z
+    .string()
+    .optional()
+    .describe('For role "window": the app or window title to capture, e.g. "Discord", "Spotify".'),
+  monitor: z.number().optional().describe('For role "display": which screen, 0 = main.'),
   color: z
     .string()
     .optional()
@@ -273,27 +288,7 @@ const itemSchema = z.object({
     .optional()
     .describe('For role "webcam": true = right against the screen edge/corner, no margin.'),
 });
-type BuildItem = z.infer<typeof itemSchema> & { role: Role };
-
-/** Fill in a role the model left out, when the other fields make it obvious. */
-function withRole(it: z.infer<typeof itemSchema>): BuildItem {
-  if (it.role) return it as BuildItem;
-  let role: Role | undefined;
-  if (it.emoji) role = 'sticker';
-  else if (it.widget) role = 'widget';
-  else if (it.url) role = 'browser';
-  else if (it.window) role = 'window';
-  else if (it.game) role = 'game';
-  else if (it.text) role = 'text';
-  else if (it.width_percent !== undefined || it.flush) role = 'webcam';
-  if (!role) {
-    throw new Error(
-      `An item has no "role" and it isn't clear what it is: ${JSON.stringify(it)}. ` +
-        `Roles: ${ROLES.join(', ')}.`,
-    );
-  }
-  return { ...it, role };
-}
+type BuildItem = z.infer<typeof itemSchema>;
 
 // ------------------------------------------------------------------ helpers
 
@@ -1351,9 +1346,7 @@ async function designNotes(ctx: Ctx, focus: SceneRef[]): Promise<string[]> {
 
       // Readability over a pattern: the pattern color matters, not just the background. (Not
       // in a gameplay scene: there the text sits on the game, which covers the pattern.)
-      const coveredByGame = items.some(
-        i => isGameplay(i) && i.rect.width >= canvas[0] * 0.9,
-      );
+      const coveredByGame = items.some(i => isGameplay(i) && i.rect.width >= canvas[0] * 0.9);
       if (pattern && !coveredByGame) {
         for (const { item, st } of texts) {
           if (Number(st.bk_opacity) > 0 || typeof st.color !== 'number') continue;
@@ -1400,9 +1393,7 @@ async function designNotes(ctx: Ctx, focus: SceneRef[]): Promise<string[]> {
         i =>
           i.rect.width > 0 &&
           i.rect.width < canvas[0] * 0.9 &&
-          (isCamera(i) ||
-            i.type.startsWith('text_gdiplus') ||
-            / Sticker \d+$/.test(i.name)),
+          (isCamera(i) || i.type.startsWith('text_gdiplus') || / Sticker \d+$/.test(i.name)),
       );
       if (content.length >= 3) {
         const cy = content.map(i => i.rect.y + i.rect.height / 2);
@@ -1866,7 +1857,7 @@ export function registerStudio(server: McpServer, ctx: Ctx): void {
     async ({ name: rawName, items: rawItems, requested_by }) =>
       guard('build_scene', () =>
         serial(async () => {
-          const items = rawItems.map(withRole);
+          const items: BuildItem[] = rawItems;
           // Stray quotes/brackets from the model's JSON escaping end up in the scene list.
           const name =
             rawName
@@ -1978,7 +1969,7 @@ export function registerStudio(server: McpServer, ctx: Ctx): void {
     async ({ scene, items: rawItems, requested_by }) =>
       guard('add_to_scene', () =>
         serial(async () => {
-          const items = rawItems.map(withRole);
+          const items: BuildItem[] = rawItems;
           for (const it of items) if (it.color) toObsColor(it.color);
           const sceneRef = await ctx.resolver.resolveScene(scene);
           const existing = await sceneDetail(ctx, sceneRef);
@@ -2621,11 +2612,13 @@ export function registerStudio(server: McpServer, ctx: Ctx): void {
       description:
         'Choose which camera the webcam shows in every scene, by name, or "off" to hide it and ' +
         'release the camera. For NVIDIA Broadcast effects, ALWAYS three steps in this order: ' +
-        '1) this tool with {"device": "off"}, 2) NVIDIA set_effects, 3) this tool with ' +
-        '{"device": "NVIDIA Broadcast"}. Releasing the camera first gives the effect change a clean ' +
+        '1) this tool with {"camera": "off"}, 2) NVIDIA set_effects, 3) this tool with ' +
+        '{"camera": "NVIDIA Broadcast"}. Releasing the camera first gives the effect change a clean ' +
         'handoff. If the name does not match, the result lists the cameras.',
       inputSchema: {
-        device: z
+        // Not "device": Hermes reserves a top-level "device" argument on every tool (it picks
+        // which computer a tool runs on) and rejects any other value before the call gets here.
+        camera: z
           .string()
           .describe(
             'Camera name or part of it, e.g. "NVIDIA Broadcast", or "off" to hide the webcam.',
@@ -2635,7 +2628,7 @@ export function registerStudio(server: McpServer, ctx: Ctx): void {
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
     },
-    async ({ device, source, requested_by }) =>
+    async ({ camera: device, source, requested_by }) =>
       guard('set_camera', () =>
         serial(async () => {
           const sources = await ctx.resolver.sources();
@@ -2680,11 +2673,13 @@ export function registerStudio(server: McpServer, ctx: Ctx): void {
  */
 async function webcamOff(ctx: Ctx) {
   const scenes = await ctx.resolver.sceneList();
+  const canvas = await canvasOf(ctx);
   let hidden = 0;
   for (const scene of scenes) {
     const items = (await sceneDetail(ctx, scene)).filter(
       i => i.display === 'horizontal' && isCamera(i) && i.visible,
     );
+    rememberWebcamBoxes(scene, items, canvas);
     for (const i of items) {
       await ctx.commands.setVisibility(scene, toItemRef(i), false);
       hidden++;
@@ -2700,6 +2695,117 @@ async function webcamOff(ctx: Ctx) {
       'The webcam is hidden and the camera is released. Now change NVIDIA Broadcast effects, ' +
       'then call set_camera with the camera to show.',
   };
+}
+
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Each scene's webcam box (scene id -> rect), saved while the camera is live. A hidden webcam
+ * releases its camera and then reports 0x0, so after set_camera "off" its box can't be read
+ * from it any more; the swap that follows needs it.
+ */
+const webcamBoxes = new Map<string, Box>();
+
+/** A box that sits on the canvas: never save an overflowing webcam as the one to restore. */
+function onCanvas(r: Box, canvas: Canvas): boolean {
+  return (
+    r.width > 0 &&
+    r.height > 0 &&
+    r.x >= -1 &&
+    r.y >= -1 &&
+    r.x + r.width <= canvas[0] + 1 &&
+    r.y + r.height <= canvas[1] + 1
+  );
+}
+
+function rememberWebcamBoxes(scene: SceneRef, items: ItemDetail[], canvas: Canvas): void {
+  const live = items.find(i => isCamera(i) && i.visible && onCanvas(i.rect, canvas));
+  if (live) webcamBoxes.set(scene.id, { ...live.rect });
+}
+
+/**
+ * Where a scene's webcam goes: its live box if it has one, else the box saved before it was
+ * hidden, else the box its frame is drawn around, else the default spot (bottom-right, 25%).
+ */
+async function webcamBox(ctx: Ctx, scene: SceneRef, ref: ItemDetail, canvas: Canvas): Promise<Box> {
+  if (ref.visible && onCanvas(ref.rect, canvas)) return ref.rect;
+  const saved = webcamBoxes.get(scene.id);
+  if (saved) return saved;
+  const items = await sceneDetail(ctx, scene);
+  const top = items.find(i => i.name === `${scene.name} Webcam Frame Top`);
+  const left = items.find(i => i.name === `${scene.name} Webcam Frame Left`);
+  const t = FRAME_THICKNESS;
+  if (top && left && top.rect.width > 2 * t && left.rect.height > 0) {
+    return {
+      x: top.rect.x + t,
+      y: top.rect.y + t,
+      width: top.rect.width - 2 * t,
+      height: left.rect.height,
+    };
+  }
+  const width = canvas[0] * 0.25;
+  const height = (width * 9) / 16;
+  const r = anchorRect('bottom-right', { width, height }, canvas);
+  return { x: r.x, y: r.y, width, height };
+}
+
+/**
+ * Scale a camera to fit inside `box` (keeping its aspect), against the box's edges nearest
+ * the canvas edges: a bottom-right webcam stays in the bottom-right corner. Works on a camera
+ * that is still starting (no size yet) by assuming 1080p; keepInBox fixes it once it has one.
+ */
+async function fitInBox(ctx: Ctx, item: ItemDetail, box: Box, canvas: Canvas): Promise<void> {
+  const srcW = item.sourceWidth > 0 ? item.sourceWidth : 1920;
+  const srcH = item.sourceHeight > 0 ? item.sourceHeight : 1080;
+  const s = Math.min(box.width / srcW, box.height / srcH);
+  const w = srcW * s;
+  const h = srcH * s;
+  const right = box.x + box.width / 2 > canvas[0] / 2;
+  const bottom = box.y + box.height / 2 > canvas[1] / 2;
+  await ctx.client.request(item.resourceId, 'setTransform', [
+    {
+      position: {
+        x: Math.round(right ? box.x + box.width - w : box.x),
+        y: Math.round(bottom ? box.y + box.height - h : box.y),
+      },
+      scale: { x: s, y: s },
+    },
+  ]);
+}
+
+/**
+ * For a minute after a camera swap, fit the camera back into its box whenever its resolution
+ * changes, then re-wrap its frame and keep text clear of it (afterWebcamChange). A scale set
+ * once is only right for the resolution at that moment.
+ */
+function keepInBox(ctx: Ctx, scene: SceneRef, name: string, box: Box): void {
+  const until = Date.now() + 60_000;
+  let last = '';
+  const tick = async () => {
+    try {
+      ctx.resolver.invalidate();
+      const item = (await sceneDetail(ctx, scene)).find(
+        i => i.display === 'horizontal' && i.name === name,
+      );
+      if (!item) return; // removed meanwhile
+      const size = `${item.sourceWidth}x${item.sourceHeight}`;
+      if (item.sourceWidth > 0 && size !== last) {
+        last = size;
+        await fitInBox(ctx, item, box, await canvasOf(ctx));
+        await afterWebcamChange(ctx, scene);
+        ctx.snapshot.invalidate();
+      }
+    } catch {
+      /* try again next tick */
+    }
+    if (Date.now() < until) setTimeout(() => void tick(), 1000).unref?.();
+  };
+  void tick();
 }
 
 /**
@@ -2724,12 +2830,16 @@ async function swapCamera(ctx: Ctx, cams: SourceRef[], match: DeviceOption) {
   // Scenes that show a webcam, and their webcam items (visible or hidden).
   const active = await ctx.resolver.activeScene();
   const scenes = await ctx.resolver.sceneList();
+  const canvas = await canvasOf(ctx);
   const withCam: Array<{ scene: SceneRef; items: ItemDetail[] }> = [];
   for (const scene of scenes) {
     const items = (await sceneDetail(ctx, scene)).filter(
       i => i.display === 'horizontal' && isCamera(i),
     );
-    if (items.length) withCam.push({ scene, items });
+    if (items.length) {
+      rememberWebcamBoxes(scene, items, canvas);
+      withCam.push({ scene, items });
+    }
   }
   if (!withCam.length) throw new Error('No scene shows the webcam. Add one with build_scene first.');
 
@@ -2793,12 +2903,12 @@ async function swapCamera(ctx: Ctx, cams: SourceRef[], match: DeviceOption) {
       t = await waitForItem(ctx, scene, target.name, true, 30);
     }
     if (ref.sceneItemId !== t.sceneItemId) {
-      // Same spot and size as the webcam it replaces, directly above it.
-      const srcW = t.sourceWidth > 0 ? t.sourceWidth : ref.sourceWidth > 0 ? ref.sourceWidth : 1920;
-      const scale = ref.rect.width > 0 ? ref.rect.width / srcW : ref.transform.scale.x;
-      await ctx.client.request(t.resourceId, 'setTransform', [
-        { position: { x: ref.rect.x, y: ref.rect.y }, scale: { x: scale, y: scale } },
-      ]);
+      // In the box of the webcam it replaces, directly above it. A box, not a copied scale:
+      // the new camera can have another resolution and aspect, and can change resolution
+      // after it starts (NVIDIA Broadcast's camera starts small, then switches to 1080p).
+      const box = await webcamBox(ctx, scene, ref, canvas);
+      await fitInBox(ctx, t, box, canvas);
+      keepInBox(ctx, scene, target.name, box);
       await ctx.commands.reorder(scene, toItemRef(t), ref.sceneItemId, 'before');
     }
     if (!t.visible) await ctx.commands.setVisibility(scene, toItemRef(t), true);
@@ -3114,10 +3224,7 @@ async function sendToBack(ctx: Ctx, scene: SceneRef, role: 'background' | 'game'
   ctx.resolver.invalidate();
   const items = (await sceneDetail(ctx, scene)).filter(i => i.display === 'horizontal');
   const bgName = `${scene.name} Background`;
-  const item =
-    role === 'game'
-      ? items.find(isGameplay)
-      : items.find(i => i.name === bgName);
+  const item = role === 'game' ? items.find(isGameplay) : items.find(i => i.name === bgName);
   if (!item) return;
   const bg = items.find(i => i.name === bgName);
   const bottom = items[items.length - 1];

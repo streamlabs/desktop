@@ -47,7 +47,8 @@ export function registerPerformance(server: McpServer, ctx: Ctx): void {
         // Where the streamer is right now. If that is not where we last switched to (they
         // switched by hand), or we have not switched in a while, it is where to come back to.
         ctx.resolver.invalidate();
-        beforeSwitch(await ctx.resolver.activeScene());
+        const onScreen = await ctx.resolver.activeScene();
+        beforeSwitch(onScreen);
         const items = await ctx.resolver.sceneItems(ref);
 
         const warnings: string[] = [];
@@ -73,6 +74,9 @@ export function registerPerformance(server: McpServer, ctx: Ctx): void {
           scene: ref.name,
           itemCount: items.length,
           warnings,
+          ...(onScreen.id === ref.id
+            ? { note: `"${ref.name}" was already on screen: nothing changed.` }
+            : {}),
           end_on: whereToEnd({ id: ref.id, name: ref.name }),
         });
       }),

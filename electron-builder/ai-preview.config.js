@@ -19,7 +19,7 @@ const semver = require('semver');
 const base = require('./base.config');
 const pjson = require('../package.json');
 
-const MCP_BUILD = 1;
+const MCP_BUILD = 3;
 const v = semver.parse(pjson.version);
 base.extraMetadata.version = `${v.major}.${v.minor}.${v.patch}-mcp.${MCP_BUILD}`;
 

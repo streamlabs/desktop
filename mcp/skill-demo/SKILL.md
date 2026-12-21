@@ -79,7 +79,7 @@ plus these when the streamer asks (each needs just one value):
 Captures in a scene that is not on screen start (and size themselves) once it is shown.
 
 **Stickers** are big color emoji that decorate a scene: `{"role": "sticker", "emoji": "🌸",
-"anchor": "top-left", "size": "small", "animate": "float"}` (sizes small to huge; animations
+"animate": "float", "anchor": "top-left", "size": "small"}` (sizes small to huge; animations
 `float`, `twinkle`, `bounce`, `spin`, or none). Pick emoji that fit the game and the streamer, a
 few per scene at most. They move themselves off the webcam and text if needed.
 
@@ -164,14 +164,14 @@ effect off": NVIDIA Broadcast does it with AI. **Every** effect change, includin
 from one effect to another, is **exactly these three calls in this order. Never skip step 1 or
 step 3.**
 
-1. streamlabs `set_camera` `{"device": "off"}` (frees the camera for NVIDIA Broadcast)
+1. streamlabs `set_camera` `{"camera": "off"}` (frees the camera for NVIDIA Broadcast)
 2. nvidia-broadcast `set_effects` with the change (pick ONE row):
    - remove background: `{"effects": [{"effectId": "background_remove", "enabled": true}]}`
    - blur background: `{"effects": [{"effectId": "background_blur", "enabled": true}]}`
    - blur → remove: `{"effects": [{"effectId": "background_blur", "enabled": false}, {"effectId": "background_remove", "enabled": true}]}`
    - remove → blur: `{"effects": [{"effectId": "background_remove", "enabled": false}, {"effectId": "background_blur", "enabled": true}]}`
    - effects off: `{"effects": [{"effectId": "background_remove", "enabled": false}, {"effectId": "background_blur", "enabled": false}]}`
-3. streamlabs `set_camera`: `{"device": "NVIDIA Broadcast"}`, or `{"device": "Surface"}` when
+3. streamlabs `set_camera`: `{"camera": "NVIDIA Broadcast"}`, or `{"camera": "Surface"}` when
    effects are off
 
 Then `capture_screen` (stay on the current scene; if it has no webcam, switch to a scene that
@@ -188,8 +188,8 @@ streamer, don't investigate it. Blur, remove and replace are mutually exclusive,
 one off in the same `set_effects` call.
 
 If step 2 or 3 returns an error, or the screenshot shows a green NVIDIA logo or a strange
-picture instead of the streamer: call `set_camera` `{"device": "NVIDIA Broadcast"}` once (it
-reconnects the camera). If it is still wrong, call `set_camera` `{"device": "Surface"}` and tell
+picture instead of the streamer: call `set_camera` `{"camera": "NVIDIA Broadcast"}` once (it
+reconnects the camera). If it is still wrong, call `set_camera` `{"camera": "Surface"}` and tell
 the streamer honestly that the effect did not work this time.
 
 ## Stream health
@@ -205,7 +205,7 @@ the streamer honestly that the effect did not work this time.
 the watcher with **one** `terminal` call, exactly:
 
 ```json
-{"command": "stream-watch", "background": true, "notify": true}
+{"command": "curl -sf --no-buffer 'http://127.0.0.1:28195/watch?until=degraded'", "background": true, "notify": true}
 ```
 
 This is the **only** terminal command you ever run. The watcher stays quiet while the stream is
@@ -231,7 +231,7 @@ If it exits with anything else (an error): tell the streamer in one sentence tha
 couldn't start. **Never** investigate or repair it with the terminal (no `ls`, `find`, editing
 files); just offer to check the stream by hand with `check_stream_health`.
 
-"Stop watching my stream": stop the background `stream-watch` process (`process_manage` kill).
+"Stop watching my stream": stop that background `curl` process (`process_manage` kill).
 "What did you change?": `check_stream_health` and explain its `lastAutomaticFix`.
 
 ## Small fixes

@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import * as z from 'zod/v4';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { Ctx, fail, guard, ok, requestedBy } from './shared.js';
+import { WATCH_COMMAND } from '../watch.js';
 import {
   measureHealth,
   MIN_AUTO_BITRATE,
@@ -131,8 +132,9 @@ export function registerHealth(server: McpServer, ctx: Ctx): void {
           ...(secondsAgo < 180
             ? {
                 next:
-                  'If the stream watcher woke you, start it again now (terminal {"command": ' +
-                  '"stream-watch", "background": true, "notify": true}) before you reply.',
+                  'If the stream watcher woke you, start it again now (terminal ' +
+                  JSON.stringify({ command: WATCH_COMMAND, background: true, notify: true }) +
+                  ') before you reply.',
               }
             : {}),
         });

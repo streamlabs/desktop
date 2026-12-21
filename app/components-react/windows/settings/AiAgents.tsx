@@ -1,16 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { Button, Checkbox } from 'antd';
+import { Button, Checkbox, Switch } from 'antd';
 import { Services } from 'components-react/service-provider';
+import { useRealmObject } from 'components-react/hooks/realm';
 import { $t } from 'services/i18n';
 import type { IAgentStatus, IConnectResult } from 'services/agent-connect';
+import { MCP_URL } from 'services/mcp-runtime';
 import { ObsSettingsSection } from './ObsSettings';
 
 /**
- * Settings > AI Agents: connect an AI agent (Hermes) to Streamlabs with one click.
- * The work happens in AgentConnectService; this page shows status, the button and the result.
+ * Settings > AI Agents: turn on the AI agent connection (the MCP server, McpRuntimeService),
+ * then connect an AI agent (Hermes) to it with one click (AgentConnectService). This page shows
+ * the switch, status, the button and the result.
  */
 export function AiAgentsSettings() {
-  const { AgentConnectService } = Services;
+  const { AgentConnectService, McpRuntimeService } = Services;
+  const runtime = useRealmObject(McpRuntimeService.state);
+  const { enabled } = useRealmObject(McpRuntimeService.persisted);
   const [status, setStatus] = useState<IAgentStatus | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [result, setResult] = useState<IConnectResult | null>(null);
@@ -21,9 +26,10 @@ export function AiAgentsSettings() {
     setStatus(await AgentConnectService.actions.return.getStatus());
   }
 
+  // Again whenever the connection starts or stops, so the Connect button follows it.
   useEffect(() => {
     refresh();
-  }, []);
+  }, [runtime.status]);
 
   async function connect() {
     setConnecting(true);
@@ -56,14 +62,54 @@ export function AiAgentsSettings() {
             'Let an AI agent on this computer build and style your scenes, control your webcam effects and watch your stream health. Streamlabs runs the connection locally; nothing leaves this computer.',
           )}
         </p>
+        <div style={{ marginBottom: 8 }}>
+          <Switch
+            checked={enabled}
+            onChange={on => McpRuntimeService.actions.setEnabled(on)}
+            style={{ marginRight: 8 }}
+          />
+          {$t('Enable AI agent connection')}
+        </div>
+        {/* Tighter than the checks below: the off and error messages can wrap. */}
+        <div style={{ lineHeight: '22px', minHeight: 28, marginBottom: 16 }}>
+          {runtime.status === 'off' && (
+            <span style={{ opacity: 0.7 }}>
+              {$t(
+                'Off. Turning it on downloads the connection (about 1 MB) and runs it on this computer.',
+              )}
+            </span>
+          )}
+          {runtime.status === 'starting' && (
+            <span>
+              <i className="fa fa-spinner fa-pulse" style={{ marginRight: 8 }} />
+              {$t('Starting the AI agent connection...')}
+            </span>
+          )}
+          {runtime.status === 'running' && (
+            <span>
+              {check(true)}
+              {`${$t('Agent connection running at')} ${MCP_URL}`}
+              {runtime.version && (
+                <span style={{ opacity: 0.7 }}>{` (${$t('version')} ${runtime.version})`}</span>
+              )}
+            </span>
+          )}
+          {runtime.status === 'error' && (
+            <span>
+              {check(false)}
+              {runtime.error}
+              <Button
+                size="small"
+                style={{ marginLeft: 8 }}
+                onClick={() => McpRuntimeService.actions.retry()}
+              >
+                {$t('Try again')}
+              </Button>
+            </span>
+          )}
+        </div>
         {status && (
           <div style={{ lineHeight: '28px', marginBottom: 16 }}>
-            <div>
-              {check(status.mcpRunning)}
-              {status.mcpRunning
-                ? `${$t('Agent connection running at')} ${status.mcpUrl}`
-                : $t('Agent connection is not running. Restart Streamlabs.')}
-            </div>
             <div>
               {check(status.hermesFound)}
               {status.hermesFound ? $t('Hermes is installed') : $t('Hermes is not installed')}
@@ -106,7 +152,12 @@ export function AiAgentsSettings() {
           <Button
             type="primary"
             loading={connecting}
-            disabled={connecting || !status?.hermesFound || !status?.mcpRunning}
+            disabled={
+              connecting ||
+              runtime.status !== 'running' ||
+              !status?.hermesFound ||
+              !status?.mcpRunning
+            }
             onClick={connect}
           >
             {status?.profileExists ? $t('Reconnect Hermes') : $t('Connect Hermes')}

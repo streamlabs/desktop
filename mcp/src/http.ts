@@ -13,6 +13,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import { log } from './log.js';
+import { SERVER_VERSION } from './version.js';
 
 const HOST = '127.0.0.1';
 const MAX_BODY = 4 * 1024 * 1024;
@@ -55,7 +56,14 @@ function sendError(res: http.ServerResponse, status: number, message: string): v
   res.end(JSON.stringify({ jsonrpc: '2.0', error: { code: -32000, message }, id: null }));
 }
 
-export async function runHttp(port: number, makeServer: () => McpServer): Promise<void> {
+/** GET /watch (watch.ts): the line to answer with, or null if the caller went away first. */
+export type WatchHandler = (untilDegraded: boolean, signal: AbortSignal) => Promise<string | null>;
+
+export async function runHttp(
+  port: number,
+  makeServer: () => McpServer,
+  onWatch?: WatchHandler,
+): Promise<void> {
   const sessions = new Map<string, StreamableHTTPServerTransport>();
   const lastUsed = new Map<string, number>();
   const closeSession = (id: string) => {
@@ -77,7 +85,23 @@ export async function runHttp(port: number, makeServer: () => McpServer): Promis
     // A plain health check for setup screens and scripts: is the server up?
     if (url.pathname === '/health') {
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, sessions: sessions.size }));
+      res.end(JSON.stringify({ ok: true, version: SERVER_VERSION, sessions: sessions.size }));
+      return;
+    }
+    // The stream watcher, run by Hermes with curl (WATCH_COMMAND in watch.ts). It can take a long time to
+    // answer: until=degraded holds the request open until the stream needs attention.
+    if (url.pathname === '/watch' && onWatch && req.method === 'GET') {
+      // Same rule as /mcp's DNS-rebinding protection: only this machine's own address.
+      if (!allowedHosts.includes(req.headers.host ?? '')) {
+        sendError(res, 403, 'Forbidden host');
+        return;
+      }
+      const controller = new AbortController();
+      res.on('close', () => controller.abort()); // the watcher was stopped: stop measuring
+      const line = await onWatch(url.searchParams.get('until') === 'degraded', controller.signal);
+      if (line === null || res.destroyed) return;
+      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
+      res.end(`${line}\n`);
       return;
     }
     if (url.pathname !== '/mcp') {
@@ -128,6 +152,10 @@ export async function runHttp(port: number, makeServer: () => McpServer): Promis
       sendError(res, 500, msg);
     }
   });
+
+  // /watch?until=degraded can stay open for hours; never cut a request off for taking long.
+  server.requestTimeout = 0;
+  server.headersTimeout = 0;
 
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);

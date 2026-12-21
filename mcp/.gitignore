@@ -3,3 +3,4 @@ dist/
 *.log
 demo-check-out/
 bundle/
+release/

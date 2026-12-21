@@ -487,7 +487,8 @@ export class SettingsService extends StatefulService<ISettingsServiceState> {
       categories.push(ESettingsCategory.InstalledApps);
     }
 
-    categories.push(ESettingsCategory.AiAgents);
+    // Windows only for now (McpRuntimeService.supported).
+    if (getOS() === OS.Windows) categories.push(ESettingsCategory.AiAgents);
     categories.push(ESettingsCategory.GetSupport);
 
     // TODO: Lock behind admin?

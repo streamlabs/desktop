@@ -61,6 +61,7 @@ export { MetricsService } from 'services/metrics';
 export { HighlighterService } from 'services/highlighter';
 export { DiagnosticsService } from 'services/diagnostics';
 export { AgentConnectService } from 'services/agent-connect';
+export { McpRuntimeService } from 'services/mcp-runtime';
 export { RecordingModeService } from 'services/recording-mode';
 export { NavMenuService } from 'services/nav-menu';
 export { VideoSettingsService } from 'services/settings-v2/video';
@@ -184,6 +185,7 @@ import { AudioService } from './services/audio';
 import { SourceFiltersService } from './services/source-filters';
 import { DiagnosticsService } from './services/diagnostics';
 import { AgentConnectService } from './services/agent-connect';
+import { McpRuntimeService } from './services/mcp-runtime';
 import { WebsocketService } from './services/websocket';
 import { LayoutService } from './services/layout';
 import { ProjectorService } from './services/projector';
@@ -284,6 +286,7 @@ export const AppServices = {
   SourceFiltersService,
   DiagnosticsService,
   AgentConnectService,
+  McpRuntimeService,
   WebsocketService,
   LayoutService,
   ProjectorService,

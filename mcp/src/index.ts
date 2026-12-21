@@ -22,6 +22,8 @@ import { Confirmer, serverMode } from './confirm.js';
 import { registerTools } from './tools/index.js';
 import { log } from './log.js';
 import { installLenientArgs } from './lenient.js';
+import { SERVER_VERSION } from './version.js';
+import { watch } from './watch.js';
 
 /** Short, imperative, example-led: written for a small local model. */
 const DEMO_INSTRUCTIONS = `
@@ -32,7 +34,7 @@ Never write code or scripts to talk to Streamlabs.
 - Make a scene: build_scene, one call per scene, with items by role
   (background, game, webcam, text). It places and sizes everything for you.
 - Change the look of all scenes: apply_style, one call (colors as hex like "#a855f7", font name).
-- Change which camera the webcam shows: set_camera with a device name, e.g. "NVIDIA Broadcast".
+- Change which camera the webcam shows: set_camera with a camera name, e.g. "NVIDIA Broadcast".
 - Move or resize one thing: set_item_transform with an anchor like "bottom-right".
 - See the result: capture_screen returns a screenshot of Streamlabs.
 - Every change happens immediately; no confirmation needed. undo_last_edit takes one back.
@@ -88,7 +90,7 @@ export interface Shared {
 /** One MCP server: instructions, lenient arguments, confirmations and all tools. */
 export function createMcpServer(shared: Shared): McpServer {
   const server = new McpServer(
-    { name: 'streamlabs', version: '0.2.0' },
+    { name: 'streamlabs', version: SERVER_VERSION },
     { instructions: serverMode() === 'demo' ? DEMO_INSTRUCTIONS : INSTRUCTIONS },
   );
   installLenientArgs(server);
@@ -106,6 +108,27 @@ function httpPort(): number | null {
   return Number.isInteger(port) && port > 0 ? port : null;
 }
 
+/**
+ * SLD_MCP_PARENT_PID: the Streamlabs process that started this server. Exit once it's gone, so
+ * a crashed or killed Streamlabs never leaves a server holding the port: Windows doesn't end
+ * child processes with their parent.
+ */
+function exitWithParent(shutdown: () => void): void {
+  const pid = Number(process.env.SLD_MCP_PARENT_PID);
+  if (!Number.isInteger(pid) || pid <= 0) return;
+  const timer = setInterval(() => {
+    try {
+      process.kill(pid, 0); // signal 0: only checks that the process exists
+    } catch (e) {
+      // EPERM means it exists but belongs to someone else: still alive.
+      if ((e as NodeJS.ErrnoException).code === 'EPERM') return;
+      log(`parent process ${pid} is gone`);
+      shutdown();
+    }
+  }, 2000);
+  timer.unref();
+}
+
 async function main(): Promise<void> {
   const client = new DesktopClient();
   const resolver = new Resolver(client);
@@ -113,12 +136,16 @@ async function main(): Promise<void> {
   const snapshot = new SnapshotBuilder(client, resolver, events);
   const commands = new Commands(client);
   const shared: Shared = { client, resolver, events, snapshot, commands };
-  log(`mode: ${serverMode()}`);
+  log(`version ${SERVER_VERSION}, mode: ${serverMode()}`);
 
   // Connect the transport first so the client never waits on Streamlabs being up.
   const port = httpPort();
   if (port) {
-    await runHttp(port, () => createMcpServer(shared));
+    await runHttp(
+      port,
+      () => createMcpServer(shared),
+      (untilDegraded, signal) => watch(client, untilDegraded, signal),
+    );
   } else {
     await createMcpServer(shared).connect(new StdioServerTransport());
     log('MCP server connected on stdio');
@@ -137,6 +164,7 @@ async function main(): Promise<void> {
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
+  exitWithParent(shutdown);
 }
 
 main().catch(e => {

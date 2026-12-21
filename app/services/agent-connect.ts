@@ -2,7 +2,8 @@
  * Connects an AI agent (Hermes) to Streamlabs with one click, for people who don't use a
  * command line: Settings > AI Agents > Connect Hermes.
  *
- * Streamlabs already runs the MCP server (app/util/mcp-launcher.js, http://127.0.0.1:28195/mcp).
+ * McpRuntimeService runs the MCP server (http://127.0.0.1:28195/mcp) once the user turns it on,
+ * from a payload downloaded from the CDN that also carries the skill and the stream watcher.
  * This sets up Hermes to use it, without touching the user's own Hermes profiles:
  *
  *   1. A "streamlabs" Hermes profile, cloned from their active profile (Hermes' own
@@ -10,12 +11,13 @@
  *   2. Our settings applied to that profile's config in one write: the Streamlabs and NVIDIA
  *      Broadcast MCP servers (NVIDIA's port read from this machine), toolsets, the skill
  *      loaded on start, and a few agent features turned off that get in the way of a demo.
- *   3. The Streamlabs skill, and the stream-health watcher (run with this app's own runtime)
+ *   3. The Streamlabs skill, and the stream-health watcher (a launcher that asks the MCP server)
  *      installed where Hermes finds them.
  *   4. Only if the user ticks the box: the profile made the one Hermes opens.
  *   5. Hermes' background service restarted, so the profile connects with these settings.
  *
- * Running it again updates the profile in place (their model and chats stay).
+ * Running it again updates the profile in place (their model and chats stay). When a new payload
+ * arrives, McpRuntimeService calls refreshSkill() to update step 3 on its own.
  */
 
 import fs from 'fs';
@@ -23,15 +25,14 @@ import http from 'http';
 import os from 'os';
 import path from 'path';
 import { execFile } from 'child_process';
-import * as remote from '@electron/remote';
 import { Service } from 'services/core/service';
+import { Inject } from 'services/core/injector';
+import { McpRuntimeService, MCP_PORT, MCP_URL, TPayloadFile } from 'services/mcp-runtime';
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const yaml: { safeLoad(s: string): any; safeDump(o: any, opts?: any): string } = require('js-yaml');
 
 export const AGENT_PROFILE = 'streamlabs';
-export const MCP_PORT = Number(process.env.SLOBS_MCP_PORT) || 28195;
-export const MCP_URL = `http://127.0.0.1:${MCP_PORT}/mcp`;
 const NVIDIA_TOOLS = ['set_effects', 'get_broadcast_state', 'list_devices'];
 
 export interface IConnectStep {
@@ -207,35 +208,25 @@ function writeAtomic(file: string, text: string): void {
   fs.renameSync(tmp, file);
 }
 
-/** Where the files we install into Hermes come from: the repo in dev, next to the app when installed. */
-function assetPath(file: 'SKILL.md' | 'stream-watch.js'): string {
-  if (remote.app.isPackaged) {
-    return path.join(path.dirname(process.execPath), 'mcp', 'hermes', file);
-  }
-  const repo = remote.app.getAppPath();
-  return file === 'SKILL.md'
-    ? path.join(repo, 'mcp', 'skill-demo', 'SKILL.md')
-    : path.join(repo, 'mcp', 'scripts', 'hermes', file);
-}
-
 /**
- * Install the stream watcher into a folder on Hermes' PATH: the script, plus two launchers that
- * run it with this app's own runtime (no Python or Node needed on the machine). `stream-watch`
- * is for Git Bash, `stream-watch.cmd` for cmd / PowerShell, so the skill's one command works
- * whichever shell Hermes' terminal uses.
+ * Install the stream watcher into a folder on Hermes' PATH: two launchers that ask the MCP server
+ * to watch (GET /watch, which answers once the stream needs attention) with curl, which Windows
+ * and Git Bash both include, so nothing else is needed on the machine. `stream-watch` is for
+ * Git Bash, `stream-watch.cmd` for cmd / PowerShell, so the skill's one command works whichever
+ * shell Hermes' terminal uses. If the server isn't reachable they print a line the skill
+ * understands instead of a curl error.
  */
 function installStreamWatch(bin: string): void {
   fs.mkdirSync(bin, { recursive: true });
-  const script = path.join(bin, 'stream-watch.js');
-  fs.copyFileSync(assetPath('stream-watch.js'), script);
-  const exe = remote.app.getPath('exe');
-  const fwd = (p: string) => p.replace(/\\/g, '/');
+  const url = `http://127.0.0.1:${MCP_PORT}/watch?until=degraded`;
+  const unreachable =
+    'WATCHER STOPPED: cannot reach Streamlabs (is the AI agent connection turned on?).';
   fs.writeFileSync(
     path.join(bin, 'stream-watch'),
     [
       '#!/usr/bin/env bash',
       '# Installed by Streamlabs Desktop (Settings > AI Agents): the stream health watcher.',
-      `ELECTRON_RUN_AS_NODE=1 exec "${fwd(exe)}" "${fwd(script)}" --until-degraded`,
+      `curl -sf --no-buffer "${url}" || echo "${unreachable}"`,
       '',
     ].join('\n'),
     'utf8',
@@ -245,12 +236,14 @@ function installStreamWatch(bin: string): void {
     [
       '@echo off',
       'rem Installed by Streamlabs Desktop (Settings > AI Agents): the stream health watcher.',
-      'set ELECTRON_RUN_AS_NODE=1',
-      `"${exe}" "${script}" --until-degraded`,
+      `curl.exe -sf --no-buffer "${url}" || echo ${unreachable}`,
       '',
     ].join('\r\n'),
     'utf8',
   );
+  // An earlier version ran this script with the app's exe as Node, which packaged builds no
+  // longer allow.
+  fs.rmSync(path.join(bin, 'stream-watch.js'), { force: true });
 }
 
 /** Set obj[a][b][c] = value, creating objects on the way. */
@@ -317,6 +310,66 @@ function killHermesGateway(): Promise<number> {
 }
 
 export class AgentConnectService extends Service {
+  @Inject() private mcpRuntimeService: McpRuntimeService;
+
+  /** A file from the MCP payload (downloaded by McpRuntimeService) to install into Hermes. */
+  private payloadFile(name: TPayloadFile): string {
+    const file = this.mcpRuntimeService.payloadFile(name);
+    if (!file) throw new Error('Turn on the AI agent connection first.');
+    return file;
+  }
+
+  /**
+   * The skill and the stream watcher, into the profile whose config.yaml is in `dir`. Hermes'
+   * terminal adds the profile's own bin folder to PATH (the PowerShell installer also puts the
+   * top-level one on PATH; the Store version doesn't), so the watcher goes in both.
+   */
+  private installSkill(dir: string): void {
+    const skillDir = path.join(dir, 'skills', 'media', 'streamlabs-studio');
+    fs.mkdirSync(skillDir, { recursive: true });
+    fs.copyFileSync(this.payloadFile('SKILL.md'), path.join(skillDir, 'SKILL.md'));
+    for (const bin of [path.join(dir, 'bin'), path.join(hermesHome(), 'bin')]) {
+      installStreamWatch(bin);
+    }
+  }
+
+  /**
+   * Our MCP URL as written into Hermes' profile, tagged with the payload version (the server
+   * ignores the query). Hermes caches each MCP server's tool list under a fingerprint of that
+   * server's settings, URL included, and doesn't ask the server again while they are unchanged:
+   * with a fixed URL, a new payload's tools never reach Hermes. A new URL per version makes
+   * Hermes fetch them, and it reloads the profile as soon as the file changes.
+   */
+  private hermesMcpUrl(): string {
+    const version = this.mcpRuntimeService.payloadVersion();
+    return version ? `${MCP_URL}?v=${encodeURIComponent(version)}` : MCP_URL;
+  }
+
+  /**
+   * Bring an existing Streamlabs profile up to date with the payload now running: the skill,
+   * the watcher, and the MCP URL (so Hermes fetches the new tools). Called by McpRuntimeService
+   * when a new payload starts. Returns false (and does nothing) if Hermes was never connected.
+   * Chats started from now on use the new skill and tools.
+   */
+  async refreshSkill(): Promise<boolean> {
+    if (!hermesExe() || !fs.existsSync(path.join(profileDir(AGENT_PROFILE), 'config.yaml'))) {
+      return false;
+    }
+    const configFile = await profileConfigPath(AGENT_PROFILE);
+    this.installSkill(path.dirname(configFile));
+
+    // Only a profile we connected (it has our server), and only when the URL is out of date:
+    // each write makes Hermes reload the profile.
+    const config = yaml.safeLoad(fs.readFileSync(configFile, 'utf8')) ?? {};
+    const server = config.mcp_servers?.streamlabs;
+    const url = this.hermesMcpUrl();
+    if (server && typeof server === 'object' && server.url !== url) {
+      server.url = url;
+      writeAtomic(configFile, yaml.safeDump(config, { lineWidth: -1, noRefs: true }));
+    }
+    return true;
+  }
+
   async getStatus(): Promise<IAgentStatus> {
     return {
       mcpUrl: MCP_URL,
@@ -351,7 +404,7 @@ export class AgentConnectService extends Service {
     if (!(await mcpRunning())) {
       return fail(
         'Streamlabs agent connection',
-        `The Streamlabs MCP server isn't answering at ${MCP_URL}. Restart Streamlabs and try again.`,
+        `The AI agent connection isn't answering at ${MCP_URL}. Turn it on above, wait until it says it's running, and try again.`,
       );
     }
     steps.push({ label: 'Streamlabs agent connection', ok: true, detail: MCP_URL });
@@ -402,7 +455,7 @@ export class AgentConnectService extends Service {
     // 3. Our settings, in one write.
     try {
       const config = yaml.safeLoad(fs.readFileSync(configFile, 'utf8')) ?? {};
-      setPath(config, ['mcp_servers', 'streamlabs'], { url: MCP_URL, enabled: true });
+      setPath(config, ['mcp_servers', 'streamlabs'], { url: this.hermesMcpUrl(), enabled: true });
       if (port) {
         setPath(config, ['mcp_servers', 'nvidia-broadcast'], {
           url: `http://127.0.0.1:${port}/gateway`,
@@ -430,14 +483,7 @@ export class AgentConnectService extends Service {
 
     // 4. The skill and the stream watcher.
     try {
-      const skillDir = path.join(dir, 'skills', 'media', 'streamlabs-studio');
-      fs.mkdirSync(skillDir, { recursive: true });
-      fs.copyFileSync(assetPath('SKILL.md'), path.join(skillDir, 'SKILL.md'));
-      // Hermes' terminal adds the profile's own bin folder to PATH (the PowerShell installer
-      // also puts the top-level one on PATH; the Store version doesn't), so install to both.
-      for (const bin of [path.join(dir, 'bin'), path.join(hermesHome(), 'bin')]) {
-        installStreamWatch(bin);
-      }
+      this.installSkill(dir);
       steps.push({ label: 'Install the Streamlabs skill and stream watcher', ok: true });
     } catch (e: unknown) {
       return fail('Install the Streamlabs skill', e instanceof Error ? e.message : String(e));

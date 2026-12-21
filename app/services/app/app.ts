@@ -14,6 +14,7 @@ import { VideoSettingsService } from 'services/settings-v2/video';
 import { track, UsageStatisticsService } from 'services/usage-statistics';
 import { IpcServerService } from 'services/api/ipc-server';
 import { TcpServerService } from 'services/api/tcp-server';
+import { McpRuntimeService } from 'services/mcp-runtime';
 import { StreamlabelsService } from 'services/streamlabels';
 import { PerformanceService } from 'services/performance';
 import { SceneCollectionsService } from 'services/scene-collections';
@@ -97,6 +98,7 @@ export class AppService extends StatefulService<IAppState> {
   @Inject() streamlabelsService: StreamlabelsService;
   @Inject() private ipcServerService: IpcServerService;
   @Inject() private tcpServerService: TcpServerService;
+  @Inject() private mcpRuntimeService: McpRuntimeService;
   @Inject() private performanceService: PerformanceService;
   @Inject() private fileManagerService: FileManagerService;
   @Inject() private protocolLinksService: ProtocolLinksService;
@@ -187,6 +189,8 @@ export class AppService extends StatefulService<IAppState> {
 
     this.ipcServerService.listen();
     this.tcpServerService.listen();
+    // The AI agent connection talks to Streamlabs through the API that just started listening.
+    this.mcpRuntimeService.startIfEnabled();
 
     this.patchNotesService.showPatchNotesIfRequired(this.state.onboarded);
 

@@ -100,9 +100,9 @@ const raw = fs.readFileSync(
 const port = JSON.parse(Buffer.from(raw.trim(), 'base64').toString()).port;
 const nv = new Client({ name: 'demo-check', version: '0' });
 await nv.connect(new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/gateway`)));
-await call('set_camera', { device: 'off' });
+await call('set_camera', { camera: 'off' });
 await call('set_effects', { effects: [{ effectId: 'background_blur', enabled: true }] }, nv);
-await call('set_camera', { device: 'NVIDIA Broadcast' });
+await call('set_camera', { camera: 'NVIDIA Broadcast' });
 await new Promise(r => setTimeout(r, 3000));
 await snap('3-effect');
 // Live-feed check: a live camera makes consecutive screenshots differ.

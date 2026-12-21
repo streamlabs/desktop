@@ -1,9 +1,12 @@
 {
   "name": "sld-mcp",
-  "version": "0.1.0",
+  "version": "1.0.7",
   "private": true,
   "type": "module",
   "description": "MCP server exposing Streamlabs Desktop to an AI agent over its local JSON-RPC pipe.",
+  "streamlabs": {
+    "minApiLevel": 2
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "dev": "tsx watch src/index.ts",
@@ -16,7 +19,9 @@
     "demo:reset": "tsx scripts/demo-reset.ts",
     "demo:check": "tsx scripts/demo-check.ts",
     "demo:prep": "tsx scripts/demo-prep.ts",
-    "bundle": "esbuild src/index.ts --bundle --platform=node --format=cjs --target=node22 --outfile=bundle/streamlabs-mcp.cjs --log-level=warning"
+    "bundle": "esbuild src/index.ts --bundle --platform=node --format=cjs --target=node22 --outfile=bundle/streamlabs-mcp.cjs --log-level=warning",
+    "check:schemas": "tsx scripts/check-tool-schemas.ts",
+    "release": "tsx scripts/check-tool-schemas.ts && tsx scripts/release.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",

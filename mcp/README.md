@@ -126,6 +126,34 @@ Install it straight from this path:
 hermes skills install <owner>/<repo>/mcp/skill
 ```
 
+## Releasing to Streamlabs Desktop
+
+Streamlabs Desktop doesn't ship this server. When a user turns on Settings > AI Agents,
+`app/services/mcp-runtime.ts` downloads a payload from the CDN, checks each file's sha256,
+caches it in `%APPDATA%\slobs-client\mcp\<version>\` and runs it as an Electron utility
+process. The payload is the server (`streamlabs-mcp.cjs`) and the demo skill
+(`skill-demo/SKILL.md`). The skill's stream watcher is served by the server itself
+(`GET /watch?until=degraded`, `src/watch.ts`); the skill has Hermes call it with curl
+(`WATCH_COMMAND`). Releasing a payload needs no app or bundle release.
+
+1. Bump `version` in `package.json`. A released version is never changed.
+2. If the payload needs something new from the app, bump `MCP_API_LEVEL` in
+   `app/services/mcp-runtime.ts` (that ships with the app) and set `streamlabs.minApiLevel` here
+   to match. Older apps keep running the newest payload they support.
+3. `npm run release` builds `release/<version>/` and `release/stable.json` (the channel file
+   from the CDN with this release added on top), then prints the upload steps: the version
+   folder to `https://slobs-cdn.streamlabs.com/mcp/<version>/` first, then `stable.json`,
+   then invalidate the CDN cache for `stable.json`.
+
+Users get it the next time Streamlabs starts with AI Agents on, and their Hermes skill is
+updated with it. To roll back, remove the release from `stable.json`, upload it and invalidate.
+`--channel=<name>` builds for another channel (the app reads `stable` unless
+`SLD_MCP_CHANNEL` says otherwise).
+
+To try a payload before uploading it, serve the `release/` folder locally and start the app
+with `SLD_MCP_MANIFEST_URL=http://127.0.0.1:<port>/stable.json`, or skip downloading entirely
+with `SLD_MCP_PAYLOAD_DIR=<path to release/<version>>`.
+
 ## Development
 
 ```bash
