@@ -154,7 +154,7 @@ async function startUploadAndCancel(t: TExecutionContext, statusAfterCancel: IMo
 }
 
 // TODO: Re-enable X streaming once backend fix is deployed
-test('Streaming to X', withUser('twitch', { prime: true, multistream: true }), async t => {
+test.skip('Streaming to X', withUser('twitch', { prime: true, multistream: true }), async t => {
   await addDummyAccount('twitter');
 
   await prepareToGoLive();
