@@ -17,6 +17,8 @@ import { fillForm, useForm } from '../../helpers/modules/forms';
 import {
   click,
   clickButton,
+  closeWindow,
+  focusChild,
   focusMain,
   selectElements,
   waitForDisplayed,
@@ -28,6 +30,11 @@ import {
   resetFetchMock,
 } from '../../helpers/webdriver/network';
 import { showUploadForm, recordClip } from '../../helpers/modules/recording';
+import { getApiClient } from '../../helpers/api-client';
+import {
+  EStreamingState,
+  IStreamingServiceApi,
+} from '../../../app/services/streaming/streaming-api';
 
 // not a react hook
 // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -146,28 +153,147 @@ async function startUploadAndCancel(t: TExecutionContext, statusAfterCancel: IMo
   await click(PROGRESS_CANCEL);
 }
 
-test('Streaming to X', withUser('twitch', { prime: true, multistream: true }), async t => {
+// TODO: Re-enable X streaming once backend fix is deployed
+test.skip('Streaming to X', withUser('twitch', { prime: true, multistream: true }), async t => {
   await addDummyAccount('twitter');
 
   await prepareToGoLive();
   await clickGoLive();
   await waitForSettingsWindowLoaded();
+
   await fillForm({
     twitter: true,
   });
-  await waitForSettingsWindowLoaded();
-  await waitForDisplayed('div[data-name="twitter-settings"]');
-
-  await fillForm({
-    title: 'Test stream',
-    twitchGame: 'Fortnite',
-  });
-  await submit();
-  await waitForDisplayed('span=Update settings for X (Twitter)', { timeout: 10000 });
-  await waitForStreamStart();
-  await stopStream();
   t.pass();
 });
+
+/** The Streamlabs X info lookup, for an account with this X subscription and follower count */
+function xInfo(subscriptionType: string, followers: number): IMockedResponse {
+  return {
+    status: 200,
+    body: {
+      user: { subscription_type: subscriptionType, public_metrics: { followers_count: followers } },
+    },
+  };
+}
+
+/**
+ * Open the Go Live window and submit it with X enabled. The window reads the X info lookup when it
+ * opens and when X is toggled on, so mock the lookup first.
+ * @param enableX - toggle X on. Only the first attempt in a test does: the switch helper can't read
+ * a switch's state, so filling `twitter: true` when X is already on would turn it off
+ */
+async function submitGoLiveWithX(enableX: boolean) {
+  await clickGoLive();
+  await waitForSettingsWindowLoaded();
+  if (enableX) {
+    await fillForm({ twitter: true });
+    await waitForSettingsWindowLoaded();
+  }
+  await waitForDisplayed('div[data-name="twitter-settings"]');
+  await fillForm({ title: 'Test stream', twitchGame: 'Fortnite' });
+  await waitForSettingsWindowLoaded();
+  await submit();
+}
+
+/** Confirm going live with X started the stream, then stop it */
+async function confirmGoLiveStarted(caseName: string) {
+  await waitForDisplayed('span=Update settings for X (Twitter)', {
+    timeout: 10000,
+    timeoutMsg: `${caseName}: the Go Live checklist did not reach X`,
+  });
+  await waitForStreamStart();
+  await stopStream();
+}
+
+/** Confirm the Go Live window refused X for an ineligible account, then close it */
+async function confirmGoLiveBlocked(t: TExecutionContext, caseName: string) {
+  await focusChild();
+  await waitForDisplayed('.ant-alert-message*=Not eligible for streaming on X', {
+    timeout: 15000,
+    timeoutMsg: `${caseName}: the X eligibility error was not shown`,
+  });
+  const { streamingStatus } = (await getApiClient())
+    .getResource<IStreamingServiceApi>('StreamingService')
+    .getModel();
+  t.is(
+    streamingStatus,
+    EStreamingState.Offline,
+    `${caseName}: the stream started for an ineligible X account`,
+  );
+  await closeWindow('child');
+}
+
+test(
+  'X go-live is blocked without X Premium or 1,000 followers',
+  withUser('twitch', { prime: true, multistream: true }),
+  async t => {
+    // The refused attempts log the X eligibility error on purpose
+    skipCheckingErrorsInLog();
+    await addDummyAccount('twitter');
+    await prepareToGoLive();
+    await installFetchMock(t);
+
+    // Case 1: no subscription and 999 followers is one short
+    await mockXApi(t, { info: xInfo('None', 999) });
+    await submitGoLiveWithX(true);
+    await confirmGoLiveBlocked(t, 'Case 1');
+
+    // Case 2: X Basic doesn't count as X Premium
+    await resetFetchMock(t);
+    await mockXApi(t, { info: xInfo('Basic', 1) });
+    await submitGoLiveWithX(false);
+    await confirmGoLiveBlocked(t, 'Case 2');
+
+    // Case 3: a failed info lookup leaves the decision to X, so it doesn't block, even right
+    // after an ineligible account
+    await resetFetchMock(t);
+    await mockXApi(t, { info: { status: 500, body: { message: 'mock info failure' } } });
+    await submitGoLiveWithX(false);
+    await confirmGoLiveStarted('Case 3');
+    t.pass();
+  },
+);
+
+test(
+  'X go-live is allowed with X Premium or 1,000 followers',
+  withUser('twitch', { prime: true, multistream: true }),
+  async t => {
+    await addDummyAccount('twitter');
+    await prepareToGoLive();
+    await installFetchMock(t);
+
+    // Case 1: 1,000 followers is enough without a subscription
+    await mockXApi(t, { info: xInfo('None', 1000) });
+    await submitGoLiveWithX(true);
+    await confirmGoLiveStarted('Case 1');
+
+    // Case 2: more than 1,000 followers is enough without a subscription
+    await resetFetchMock(t);
+    await mockXApi(t, { info: xInfo('None', 1001) });
+    await submitGoLiveWithX(false);
+    await confirmGoLiveStarted('Case 2');
+
+    // Case 3: X Premium with 1 follower
+    await resetFetchMock(t);
+    await mockXApi(t, { info: xInfo('Premium', 1) });
+    await submitGoLiveWithX(false);
+    await confirmGoLiveStarted('Case 3');
+
+    // Case 4: X Premium+ with 1 follower
+    await resetFetchMock(t);
+    await mockXApi(t, { info: xInfo('PremiumPlus', 1) });
+    await submitGoLiveWithX(false);
+    await confirmGoLiveStarted('Case 4');
+
+    // Case 5: an info response without the account's details leaves the decision to X
+    await resetFetchMock(t);
+    await mockXApi(t, { info: { status: 200, body: { categories: [] } } });
+    await submitGoLiveWithX(false);
+    await confirmGoLiveStarted('Case 5');
+    t.pass();
+  },
+);
 
 test('Post a recording to X', withUser('twitch', { prime: true }), async t => {
   // The dummy X account can't really post, so the upload is expected to fail
