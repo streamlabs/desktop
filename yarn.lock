@@ -15126,13 +15126,13 @@ __metadata:
   linkType: hard
 
 "socket.io-parser@npm:~3.3.0":
-  version: 3.3.4
-  resolution: "socket.io-parser@npm:3.3.4"
+  version: 3.3.6
+  resolution: "socket.io-parser@npm:3.3.6"
   dependencies:
     component-emitter: ~1.3.0
     debug: ~3.1.0
     isarray: 2.0.1
-  checksum: 4f86f7c8a083796912461344fbcc92c58531e0756db67860b96f04afa11e0d9b2fee06f0164a373001b2491e027fa0ecdd4b863bc3094f60869ad4a8f3b0a675
+  checksum: 58282f791bfeb013fbc23dc6ea9e4c0bfa9dd060958b76421f29bfcefd64646b7d3e992fa0ca9c6b4817c1fa64cc396adc702f73272dd323408c2431e6a33d1c
   languageName: node
   linkType: hard
 
