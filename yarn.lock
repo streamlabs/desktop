@@ -5167,40 +5167,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"babel-code-frame@npm:^6.22.0":
-  version: 6.22.0
-  resolution: "babel-code-frame@npm:6.22.0"
-  dependencies:
-    chalk: ^1.1.0
-    esutils: ^2.0.2
-    js-tokens: ^3.0.0
-  checksum: 3e1e2dd9b42151d44bebe4c216e54693b2901c57601788cde4c3adf4255f76ca1ba122f59bc31dd8937ffd24f06e1bdedc7b814b1bd26fb73d589f9032dbcd9b
-  languageName: node
-  linkType: hard
-
-"babel-helper-function-name@npm:^6.24.1":
-  version: 6.24.1
-  resolution: "babel-helper-function-name@npm:6.24.1"
-  dependencies:
-    babel-helper-get-function-arity: ^6.24.1
-    babel-runtime: ^6.22.0
-    babel-template: ^6.24.1
-    babel-traverse: ^6.24.1
-    babel-types: ^6.24.1
-  checksum: d651db9e0b29e135877e90e7858405750a684220d22a6f7c78bb163305a1b322cc1c8bea1bc617625c34d92d0927fdbaa49ee46822e2f86b524eced4c88c7ff0
-  languageName: node
-  linkType: hard
-
-"babel-helper-get-function-arity@npm:^6.24.1":
-  version: 6.24.1
-  resolution: "babel-helper-get-function-arity@npm:6.24.1"
-  dependencies:
-    babel-runtime: ^6.22.0
-    babel-types: ^6.24.1
-  checksum: 37e344d6c5c00b67a3b378490a5d7ba924bab1c2ccd6ecf1b7da96ca679be12d75fbec6279366ae9772e482fb06a7b48293954dd79cbeba9b947e2db67252fbd
-  languageName: node
-  linkType: hard
-
 "babel-helper-vue-jsx-merge-props@npm:2.0.3":
   version: 2.0.3
   resolution: "babel-helper-vue-jsx-merge-props@npm:2.0.3"
@@ -5220,15 +5186,6 @@ __metadata:
     "@babel/core": ^7.0.0
     webpack: ">=2"
   checksum: 78e1e1a91954d644b6ce66366834d4d245febbc0fde33e4e2831725e83d6e760d12b3a78e9534ce92af69067bef1d9d9674df36d8c1f20ee127bc2354b2203ba
-  languageName: node
-  linkType: hard
-
-"babel-messages@npm:^6.23.0":
-  version: 6.23.0
-  resolution: "babel-messages@npm:6.23.0"
-  dependencies:
-    babel-runtime: ^6.22.0
-  checksum: c8075c17587a33869e1a5bd0a5b73bbe395b68188362dacd5418debbc7c8fd784bcd3295e81ee7e410dc2c2655755add6af03698c522209f6a68334c15e6d6ca
   languageName: node
   linkType: hard
 
@@ -5268,29 +5225,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"babel-plugin-syntax-class-properties@npm:^6.8.0":
-  version: 6.13.0
-  resolution: "babel-plugin-syntax-class-properties@npm:6.13.0"
-  checksum: 440bb227e98a4e76b087ecef2a8e9ba917158bbfd447e5ad80924b4c02fab88a79500892a17c262040329c33d2f74106a906a1361589ea4a9910fedc03210adc
-  languageName: node
-  linkType: hard
-
 "babel-plugin-syntax-jsx@npm:6.18.0":
   version: 6.18.0
   resolution: "babel-plugin-syntax-jsx@npm:6.18.0"
   checksum: 0c7ce5b81d6cfc01a7dd7a76a9a8f090ee02ba5c890310f51217ef1a7e6163fb7848994bbc14fd560117892e82240df9c7157ad0764da67ca5f2afafb73a7d27
-  languageName: node
-  linkType: hard
-
-"babel-plugin-transform-class-properties@npm:6.24.1":
-  version: 6.24.1
-  resolution: "babel-plugin-transform-class-properties@npm:6.24.1"
-  dependencies:
-    babel-helper-function-name: ^6.24.1
-    babel-plugin-syntax-class-properties: ^6.8.0
-    babel-runtime: ^6.22.0
-    babel-template: ^6.24.1
-  checksum: b3395063599e7aa07685b74f57b52cb887732f07435abc6b5a07778a12627df4a7f398749e0d863ccdcfa7a8e18a124950f8a3817eea4d32b7549389ffdaf72c
   languageName: node
   linkType: hard
 
@@ -5316,64 +5254,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"babel-runtime@npm:^6.22.0, babel-runtime@npm:^6.26.0":
+"babel-runtime@npm:^6.26.0":
   version: 6.26.0
   resolution: "babel-runtime@npm:6.26.0"
   dependencies:
     core-js: ^2.4.0
     regenerator-runtime: ^0.11.0
   checksum: 8aeade94665e67a73c1ccc10f6fd42ba0c689b980032b70929de7a6d9a12eb87ef51902733f8fefede35afea7a5c3ef7e916a64d503446c1eedc9e3284bd3d50
-  languageName: node
-  linkType: hard
-
-"babel-template@npm:^6.24.1":
-  version: 6.24.1
-  resolution: "babel-template@npm:6.24.1"
-  dependencies:
-    babel-runtime: ^6.22.0
-    babel-traverse: ^6.24.1
-    babel-types: ^6.24.1
-    babylon: ^6.11.0
-    lodash: ^4.2.0
-  checksum: 969e5a948bf953bc003347f3b022f75d0dfbcf25ec44cbf0b1ae07f11a0a936bf15fff07bf24260434742b65db9bb568623be29f6d961a70e2f7f8bc0443476c
-  languageName: node
-  linkType: hard
-
-"babel-traverse@npm:^6.24.1":
-  version: 6.24.1
-  resolution: "babel-traverse@npm:6.24.1"
-  dependencies:
-    babel-code-frame: ^6.22.0
-    babel-messages: ^6.23.0
-    babel-runtime: ^6.22.0
-    babel-types: ^6.24.1
-    babylon: ^6.15.0
-    debug: ^2.2.0
-    globals: ^9.0.0
-    invariant: ^2.2.0
-    lodash: ^4.2.0
-  checksum: 007c8f895196e603e33d5ff61e42db0503628b3fa78fa9c19b2d0f35c140048f193b6124ff348a22a9f263e5a05f97b4195420cc74cee595c87015c5063d947d
-  languageName: node
-  linkType: hard
-
-"babel-types@npm:^6.24.1":
-  version: 6.24.1
-  resolution: "babel-types@npm:6.24.1"
-  dependencies:
-    babel-runtime: ^6.22.0
-    esutils: ^2.0.2
-    lodash: ^4.2.0
-    to-fast-properties: ^1.0.1
-  checksum: 05cd6e3c7b34a326d72d9fa5b760c99ec529ea6c1e94d05b4eb9ccf51f8539f1712f01b2e7fdc3e4ce281d3702856cf15fcbb1c03d0e876238d5292bb316723b
-  languageName: node
-  linkType: hard
-
-"babylon@npm:^6.11.0, babylon@npm:^6.15.0":
-  version: 6.17.1
-  resolution: "babylon@npm:6.17.1"
-  bin:
-    babylon: ./bin/babylon.js
-  checksum: 73c759755cbd98bb1a2f91456dcad6577a076ec39504b400a70788d3a23cfddadaa934e09d2c3af079e38fb4fb30a9a8d5a3fc8e3fa176d96cd19014d47a958d
   languageName: node
   linkType: hard
 
@@ -5934,7 +5821,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"chalk@npm:^1.1.0, chalk@npm:^1.1.3":
+"chalk@npm:^1.1.3":
   version: 1.1.3
   resolution: "chalk@npm:1.1.3"
   dependencies:
@@ -6942,7 +6829,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"debug@npm:^2.2.0, debug@npm:^2.6.9":
+"debug@npm:^2.6.9":
   version: 2.6.9
   resolution: "debug@npm:2.6.9"
   dependencies:
@@ -9026,13 +8913,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"globals@npm:^9.0.0":
-  version: 9.16.0
-  resolution: "globals@npm:9.16.0"
-  checksum: cda44cffa0b61f39f04b463d1861b3d8c30b6b0cc4ffcaa8057c0fc4a45ae1e1bc7e037837ad0766a64d07e5d338f65b1232801e8a5f24e3d602fad98333cf3c
-  languageName: node
-  linkType: hard
-
 "globalthis@npm:^1.0.1":
   version: 1.0.1
   resolution: "globalthis@npm:1.0.1"
@@ -9747,15 +9627,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"invariant@npm:^2.2.0":
-  version: 2.2.2
-  resolution: "invariant@npm:2.2.2"
-  dependencies:
-    loose-envify: ^1.0.0
-  checksum: 718fbcfd6d1dd6f04b431beeb9346f65b5bf8c57bb387f9aba21fe0978923c87b654023eac9d4ddc62305da79b4f82fd119d77460116456926d437191c29a9fd
-  languageName: node
-  linkType: hard
-
 "ip-address@npm:^10.1.1":
   version: 10.7.7
   resolution: "ip-address@npm:10.7.7"
@@ -10251,13 +10122,6 @@ __metadata:
   version: 1.0.1
   resolution: "js-string-escape@npm:1.0.1"
   checksum: f11e0991bf57e0c183b55c547acec85bd2445f043efc9ea5aa68b41bd2a3e7d3ce94636cb233ae0d84064ba4c1a505d32e969813c5b13f81e7d4be12c59256fe
-  languageName: node
-  linkType: hard
-
-"js-tokens@npm:^3.0.0":
-  version: 3.0.1
-  resolution: "js-tokens@npm:3.0.1"
-  checksum: e314e2e43b34479b803fde98af839057139c7bb1c65e44998662b9d3018137379f548071d32b07270052f4bc40833cd1d6196218097a97124c07cf7166ce39b1
   languageName: node
   linkType: hard
 
@@ -10898,7 +10762,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"lodash@npm:4.18.1, lodash@npm:^4.17.11, lodash@npm:^4.17.14, lodash@npm:^4.17.15, lodash@npm:^4.17.19, lodash@npm:^4.17.20, lodash@npm:^4.17.21, lodash@npm:^4.2.0, lodash@npm:^4.8.0":
+"lodash@npm:4.18.1, lodash@npm:^4.17.11, lodash@npm:^4.17.14, lodash@npm:^4.17.15, lodash@npm:^4.17.19, lodash@npm:^4.17.20, lodash@npm:^4.17.21, lodash@npm:^4.8.0":
   version: 4.18.1
   resolution: "lodash@npm:4.18.1"
   checksum: bb5f5b49aad29614e709af02b64c56b0f8b78c6a81434a3c1ae527d2f0f78ca08f9d9fb22aa825a053876c9d2166e9c01f31c356014b5e2bdc0556c057433102
@@ -15190,7 +15054,6 @@ __metadata:
     babel-helper-vue-jsx-merge-props: 2.0.3
     babel-loader: 8.2.3
     babel-plugin-syntax-jsx: 6.18.0
-    babel-plugin-transform-class-properties: 6.24.1
     babel-plugin-transform-vue-jsx: 3.7.0
     bundlemon: 3.1.0
     classnames: 2.2.6
@@ -16315,13 +16178,6 @@ __metadata:
   version: 0.1.4
   resolution: "to-array@npm:0.1.4"
   checksum: 396a04df5a5e74df5c8891ebb819d575d626e2929312fec3d649b4d38203bbf7185c270cb31fcad903564743895e935f2e965770bd1c6eb137dde48c4d60788d
-  languageName: node
-  linkType: hard
-
-"to-fast-properties@npm:^1.0.1":
-  version: 1.0.2
-  resolution: "to-fast-properties@npm:1.0.2"
-  checksum: f2b9a2e907a3020dc0f067d1e8cb5863938fbceae14acada82ecd743fd8909fd6b7c99dd8ee8d7395fd247e16c70ba437cbd44facb07b830905436472079eb44
   languageName: node
   linkType: hard
 

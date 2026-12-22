@@ -1,7 +1,6 @@
 {
   "presets": ["@vue/babel-preset-jsx"],
   "plugins": [
-    ["@babel/plugin-proposal-decorators", { "decoratorsBeforeExport": false }],
-    "transform-class-properties"
+    ["@babel/plugin-proposal-decorators", { "decoratorsBeforeExport": false }]
   ]
 }
