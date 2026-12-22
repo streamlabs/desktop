@@ -387,6 +387,7 @@ export class StreamInfoView<T extends Object> extends ViewHandler<T> {
    * Returns if the user can edit live outputs mid-stream.
    */
   get isLiveOutputEditingEnabled(): boolean {
+    if (!this.userView.isPrime) return false;
     if (!this.incrementalRolloutView.featureIsEnabled(EAvailableFeatures.liveOutputEditing)) {
       return false;
     }
@@ -402,6 +403,7 @@ export class StreamInfoView<T extends Object> extends ViewHandler<T> {
    * revoked.
    */
   private get savedLiveOutputEditing(): boolean {
+    if (!this.userView.isPrime) return false;
     if (!this.incrementalRolloutView.featureIsEnabled(EAvailableFeatures.liveOutputEditing)) {
       return false;
     }
