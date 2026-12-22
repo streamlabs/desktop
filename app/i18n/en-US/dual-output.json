@@ -1,6 +1,9 @@
 {
   "Toggle horizontal display": "Toggle horizontal display",
   "Toggle vertical display": "Toggle vertical display",
+  "Dual Output with Custom Ingest requires Ultra. Turn off Dual Output to stream horizontally.": "Dual Output with Custom Ingest requires Ultra. Turn off Dual Output to stream horizontally.",
+  "Your stream settings changed. Check your destinations and try again.": "Your stream settings changed. Check your destinations and try again.",
+  "Enter an RTMP server URL and stream key for the %{display} output in Settings > Stream.": "Enter an RTMP server URL and stream key for the %{display} output in Settings > Stream.",
   "Error stopping stream: default streams do not exist.": "Error stopping stream: default streams do not exist.",
   "The stream key is missing for the %{display} output. Please configure your streaming settings.": "The stream key is missing for the %{display} output. Please configure your streaming settings."
 }

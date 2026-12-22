@@ -40,6 +40,7 @@ export type TAutoOptimizerLaunchResult =
   | 'busy'
   | 'not-logged-in'
   | 'output-active'
+  | 'custom-ingest-dual-output'
   | 'hdr'
   | 'no-destinations';
 export type TAutoOptimizerPromptState = 'unseen' | 'declined' | 'completed';

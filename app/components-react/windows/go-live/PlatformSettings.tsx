@@ -117,31 +117,33 @@ export default function PlatformSettings() {
         </>
       )}
 
-      <h2 className={cx({ [styles.sectionTitle]: showFeatureToggleCards && !isUpdateMode })}>
-        {$t('Channel Settings')}
-      </h2>
-
-      {/*COMMON FIELDS*/}
-      <Section key="common">
-        <CommonPlatformFields
-          descriptionIsRequired={descriptionIsRequired}
-          value={commonFields}
-          onChange={handleChange}
-          enabledPlatforms={enabledPlatforms}
-          layout={layout}
-        />
-        {/* TODO: Remove when left column implemented */}
-        {isUpdateMode && hasMultiplePlatforms && (
-          <PrimaryChatSwitcher
-            enabledPlatforms={enabledPlatforms}
-            onSetPrimaryChat={setPrimaryChat}
-            primaryChat={primaryChat}
-            suffixIcon={<CaretDownOutlined />}
-            layout="vertical"
-            logo={false}
-          />
-        )}
-      </Section>
+      {validEnabledPlatforms.length > 0 && (
+        <>
+          <h2 className={cx({ [styles.sectionTitle]: showFeatureToggleCards && !isUpdateMode })}>
+            {$t('Channel Settings')}
+          </h2>
+          <Section key="common">
+            <CommonPlatformFields
+              descriptionIsRequired={descriptionIsRequired}
+              value={commonFields}
+              onChange={handleChange}
+              enabledPlatforms={enabledPlatforms}
+              layout={layout}
+            />
+            {/* TODO: Remove when left column implemented */}
+            {isUpdateMode && hasMultiplePlatforms && (
+              <PrimaryChatSwitcher
+                enabledPlatforms={enabledPlatforms}
+                onSetPrimaryChat={setPrimaryChat}
+                primaryChat={primaryChat}
+                suffixIcon={<CaretDownOutlined />}
+                layout="vertical"
+                logo={false}
+              />
+            )}
+          </Section>
+        </>
+      )}
 
       {/*SETTINGS FOR EACH ENABLED PLATFORM*/}
       {validEnabledPlatforms.map((platform: TPlatform) => (
