@@ -319,12 +319,22 @@ function ModalFooter() {
   const handleGoLive = useCallback(async () => {
     // Check to see if the user has at least one horizontal and one vertical target
     if (!hasValidDisplayAssignment) {
-      alertInfo({
-        name: 'dual-output-info-alert',
-        text: $t(
-          'To use Dual Output you must stream to at least one horizontal and one vertical platform.',
-        ),
-      });
+      // In single output mode, an invalid assignment means a non-ultra user has too many targets enabled
+      alertInfo(
+        isDualOutputMode
+          ? {
+              name: 'dual-output-info-alert',
+              text: $t(
+                'To use Dual Output you must stream to at least one horizontal and one vertical platform.',
+              ),
+            }
+          : {
+              name: 'switcher-info-alert',
+              text: $t(
+                "You've reached the maximum number of streaming destinations. Upgrade to Ultra to enable multistreaming.",
+              ),
+            },
+      );
 
       return;
     }
@@ -347,6 +357,7 @@ function ModalFooter() {
     await confirmGoLive();
   }, [
     isPrime,
+    isDualOutputMode,
     hasValidDisplayAssignment,
     hasIncompatibleCodec,
     promptUseDefaultCodec,

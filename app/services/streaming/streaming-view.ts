@@ -724,7 +724,7 @@ export class StreamInfoView<T extends Object> extends ViewHandler<T> {
    * @returns - Ability to use the restream service
    */
   getIsValidRestreamConfig(): boolean {
-    if (this.restreamView.canEnableRestream) return true;
+    if (this.userView.isPrime || this.restreamView.isFacebookGrandfathered) return true;
 
     // Non-Ultra Users
     // (Ultra status is already checked in `canEnableRestream`)
@@ -735,6 +735,7 @@ export class StreamInfoView<T extends Object> extends ViewHandler<T> {
     // Currently, this is only TikTok for grandfathered users
     return (
       !this.isDualOutputMode &&
+      this.restreamView.isTikTokGrandfathered &&
       this.enabledPlatforms.some(platform => {
         return this.alwaysEnabledPlatforms.includes(platform) && numTargets === 2;
       })
