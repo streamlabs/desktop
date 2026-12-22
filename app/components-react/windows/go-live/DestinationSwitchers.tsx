@@ -110,6 +110,69 @@ export const DestinationSwitchers = memo((p: { disabled?: boolean }) => {
     [enabledDestRef, enabledPlatformsRef],
   );
 
+  const toggleNonUltraPlatform = useCallback(
+    (platform: TPlatform, enabled: boolean) => {
+      // Non-ultra users can stream to 1 target in single output mode, and 2 targets in dual output mode.
+      // TikTok and Facebook users can always go live with those platforms
+      let maxPlatforms = isDualOutputMode ? 2 : 1;
+
+      // Expand the maximum allowed platforms for TikTok and Facebook grandfathered users.
+      if (
+        enabled &&
+        isFacebookGrandfathered &&
+        (platform === 'facebook' || enabledPlatformsRef.current.includes('facebook'))
+      ) {
+        maxPlatforms++;
+      }
+
+      if (
+        enabled &&
+        isTikTokGrandfathered &&
+        (platform === 'tiktok' || enabledPlatformsRef.current.includes('tiktok'))
+      ) {
+        maxPlatforms++;
+      }
+
+      if (enabled) {
+        const total = enabledPlatformsRef.current.length + enabledDestRef.current.length;
+        if (total >= maxPlatforms) {
+          const text =
+            maxPlatforms === 2
+              ? $t(
+                  "You've reached the maximum of 2 streaming destinations. Upgrade to Ultra to enable multistreaming.",
+                )
+              : $t(
+                  "You've reached the maximum number of streaming destinations. Upgrade to Ultra to enable multistreaming.",
+                );
+
+          alertInfo({
+            name: 'switcher-info-alert',
+            text,
+          });
+          return false;
+        }
+        enabledPlatformsRef.current.push(platform);
+      } else {
+        enabledPlatformsRef.current = enabledPlatformsRef.current.filter(p => p !== platform);
+      }
+
+      if (!enabledPlatformsRef.current.length) {
+        enabledPlatformsRef.current.push(platform);
+      }
+
+      emitSwitch();
+
+      return enabledPlatformsRef.current.includes(platform);
+    },
+    [
+      enabledPlatformsRef,
+      emitSwitch,
+      isFacebookGrandfathered,
+      isTikTokGrandfathered,
+      isDualOutputMode,
+    ],
+  );
+
   const togglePlatform = useCallback(
     (platform: TPlatform, enabled: boolean) => {
       // In update mode, prevent toggling off the last platform for a display orientation
@@ -139,41 +202,34 @@ export const DestinationSwitchers = memo((p: { disabled?: boolean }) => {
       emitSwitch();
       return enabledPlatformsRef.current.includes(platform);
     },
-    [emitSwitch, isPrime, disabledHorizontalUltraSwitcher, disabledVerticalUltraSwitcher],
+    [
+      emitSwitch,
+      isPrime,
+      disabledHorizontalUltraSwitcher,
+      disabledVerticalUltraSwitcher,
+      toggleNonUltraPlatform,
+    ],
   );
 
-  const toggleNonUltraPlatform = useCallback(
-    (platform: TPlatform, enabled: boolean) => {
-      // TikTok and Facebook users can always go live with those platforms
-      let maxPlatforms = 2;
-
-      // Expand the maximum allowed platforms for TikTok and Facebook grandfathered users.
-      if (
-        enabled &&
-        isFacebookGrandfathered &&
-        (platform === 'facebook' || enabledPlatformsRef.current.includes('facebook'))
-      ) {
-        maxPlatforms++;
-      }
-
-      if (
-        enabled &&
-        isTikTokGrandfathered &&
-        (platform === 'tiktok' || enabledPlatformsRef.current.includes('tiktok'))
-      ) {
-        maxPlatforms++;
-      }
-
+  const toggleNonUltraDestination = useCallback(
+    (index: number, enabled: boolean) => {
       if (enabled) {
+        // Non-ultra users can stream to 1 target in single output mode, and 2 targets in dual output mode.
+        // TikTok grandfathered users can stream to TikTok and 1 additional target in single output mode.
+        const maxTargets =
+          isDualOutputMode ||
+          (isTikTokGrandfathered && enabledPlatformsRef.current.includes('tiktok'))
+            ? 2
+            : 1;
         const total = enabledPlatformsRef.current.length + enabledDestRef.current.length;
-        if (total >= maxPlatforms) {
+        if (total >= maxTargets) {
           const text =
-            maxPlatforms > 2
+            maxTargets === 2
               ? $t(
-                  "You've reached the maximum number of streaming destinations. Upgrade to Ultra to enable multistreaming.",
+                  "You've reached the maximum of 2 streaming destinations. Upgrade to Ultra to enable multistreaming.",
                 )
               : $t(
-                  "You've reached the maximum of 2 streaming destinations. Upgrade to Ultra to enable multistreaming.",
+                  "You've reached the maximum number of streaming destinations. Upgrade to Ultra to enable multistreaming.",
                 );
 
           alertInfo({
@@ -182,20 +238,15 @@ export const DestinationSwitchers = memo((p: { disabled?: boolean }) => {
           });
           return false;
         }
-        enabledPlatformsRef.current.push(platform);
-      } else {
-        enabledPlatformsRef.current = enabledPlatformsRef.current.filter(p => p !== platform);
       }
-
-      if (!enabledPlatformsRef.current.length) {
-        enabledPlatformsRef.current.push(platform);
+      enabledDestRef.current = enabledDestRef.current.filter(dest => dest !== index);
+      if (enabled) {
+        enabledDestRef.current.push(index);
       }
-
-      emitSwitch();
-
-      return enabledPlatformsRef.current.includes(platform);
+      emitSwitch(index, enabled);
+      return enabledDestRef.current.includes(index);
     },
-    [enabledPlatformsRef, emitSwitch, isFacebookGrandfathered, isTikTokGrandfathered],
+    [enabledDestRef, isDualOutputMode, isTikTokGrandfathered],
   );
 
   const toggleDestination = useCallback(
@@ -215,31 +266,7 @@ export const DestinationSwitchers = memo((p: { disabled?: boolean }) => {
 
       return enabledDestRef.current.includes(index);
     },
-    [emitSwitch, enabledDestRef, isPrime],
-  );
-
-  const toggleNonUltraDestination = useCallback(
-    (index: number, enabled: boolean) => {
-      if (enabled) {
-        const total = enabledPlatformsRef.current.length + enabledDestRef.current.length;
-        if (total >= 2) {
-          alertInfo({
-            name: 'switcher-info-alert',
-            text: $t(
-              "You've reached the maximum of 2 streaming destinations. Upgrade to Ultra to enable multistreaming.",
-            ),
-          });
-          return false;
-        }
-      }
-      enabledDestRef.current = enabledDestRef.current.filter(dest => dest !== index);
-      if (enabled) {
-        enabledDestRef.current.push(index);
-      }
-      emitSwitch(index, enabled);
-      return enabledDestRef.current.includes(index);
-    },
-    [enabledDestRef],
+    [emitSwitch, enabledDestRef, isPrime, toggleNonUltraDestination],
   );
 
   // Because the conditional logic for the Go Live window changes frequently, track the
