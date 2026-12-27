@@ -142,6 +142,19 @@ export abstract class BasePlatformService<T extends IPlatformState> extends Stat
     });
   }
 
+  /**
+   * Find required fields that are null, searching nested objects too.
+   * @returns the names of the null required fields, empty when the data is complete
+   */
+  validateRequired(requiredFields: readonly string[], data: unknown): string[] {
+    if (!data || typeof data !== 'object') return [];
+
+    return Object.entries(data).flatMap(([key, value]) => {
+      if (value === null) return requiredFields.includes(key) ? [key] : [];
+      return this.validateRequired(requiredFields, value);
+    });
+  }
+
   fetchUserInfo() {
     return Promise.resolve({});
   }

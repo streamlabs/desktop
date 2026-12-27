@@ -95,7 +95,7 @@ interface IProcessingInfo {
 
 // subscription_type is None, Basic, Premium or PremiumPlus. The Create Post docs allow more than
 // 280 characters "unless the account has X Premium" and don't say whether Basic counts; it doesn't.
-const PREMIUM_SUBSCRIPTION_TYPES = ['Premium', 'PremiumPlus'];
+export const NON_PREMIUM_SUBSCRIPTION_TYPES = ['None', 'Basic'];
 
 /**
  * X's weighted code point ranges (twitter-text's config): these count 1 toward a post's length,
@@ -233,7 +233,7 @@ export class TwitterUploader {
       };
       return {
         ...NO_X_ACCOUNT_TYPE,
-        isPremium: PREMIUM_SUBSCRIPTION_TYPES.includes(data?.subscription_type ?? ''),
+        isPremium: !NON_PREMIUM_SUBSCRIPTION_TYPES.includes(data?.subscription_type ?? ''),
         isVerified: !!data?.verified,
       };
     } catch (e: unknown) {
