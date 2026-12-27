@@ -28,7 +28,13 @@ interface ISourceSize {
   height: number;
 }
 
-type TMonitoringType = 'none' | 'monitor-only' | 'monitor-and-output';
+const monitorTypes = [
+  'none',
+  'monitor-only',
+  'monitor-and-output',
+  'monitor-only-disabled',
+] as const;
+type TMonitoringType = typeof monitorTypes[number];
 
 interface ISource {
   id: string;
@@ -181,10 +187,9 @@ export class SourcesModule extends Module {
     }
 
     if (patch.monitoringType) {
-      const monitorTypes: TMonitoringType[] = ['none', 'monitor-only', 'monitor-and-output'];
-      const type = monitorTypes.findIndex(t => t === patch.monitoringType);
+      const type = monitorTypes.indexOf(patch.monitoringType);
 
-      if (type != null) {
+      if (type >= 0) {
         this.audioService.setSettings(patch.id, { monitoringType: type });
       }
     }
@@ -244,7 +249,6 @@ export class SourcesModule extends Module {
       serialized.volume = audioSource.fader.deflection;
       serialized.muted = audioSource.muted;
 
-      const monitorTypes: TMonitoringType[] = ['none', 'monitor-only', 'monitor-and-output'];
       serialized.monitoringType = monitorTypes[audioSource.monitoringType];
     }
 

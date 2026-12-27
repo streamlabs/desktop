@@ -5,6 +5,7 @@
   "Sync Offset (ms)": "Sync Offset (ms)",
   "Audio Monitoring": "Audio Monitoring",
   "Monitor Off": "Monitor Off",
+  "Monitor Off (mute output)": "Monitor Off (mute output)",
   "Monitor Only (mute output)": "Monitor Only (mute output)",
   "Monitor and Output": "Monitor and Output",
   "Stream Track": "Stream Track",

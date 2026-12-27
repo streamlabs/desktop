@@ -19,7 +19,7 @@ import {
   stopReplayBuffer,
 } from '../../helpers/modules/replay-buffer';
 import { sleep } from '../../helpers/sleep';
-import { test, TExecutionContext, useWebdriver } from '../../helpers/webdriver';
+import { restartApp, test, TExecutionContext, useWebdriver } from '../../helpers/webdriver';
 
 // not a react hook
 // eslint-disable-next-line react-hooks/rules-of-hooks
@@ -67,7 +67,7 @@ function saveOutputSettings(settingsService: SettingsService, values: Dictionary
   settingsService.setSettings('Output', output);
 }
 
-async function prepareRecording(t: TExecutionContext, mode: 'Simple' | 'Advanced') {
+async function prepareRecording(t: TExecutionContext, mode: 'Simple' | 'Advanced', channels = 2) {
   const client = await getApiClient();
   const settings = client.getResource<SettingsService>('SettingsService');
   const video = client.getResource<VideoSettingsService>('VideoSettingsService');
@@ -95,16 +95,17 @@ async function prepareRecording(t: TExecutionContext, mode: 'Simple' | 'Advanced
 
   // Broadband non-silent audio makes AAC bitrate checks meaningful and repeatable.
   const sampleRate = 48000;
-  const pcm = Buffer.alloc(44 + sampleRate * 4 * 8);
+  const bytesPerFrame = channels * 2;
+  const pcm = Buffer.alloc(44 + sampleRate * bytesPerFrame * 8);
   pcm.write('RIFF');
   pcm.writeUInt32LE(pcm.length - 8, 4);
   pcm.write('WAVEfmt ', 8);
   pcm.writeUInt32LE(16, 16);
   pcm.writeUInt16LE(1, 20);
-  pcm.writeUInt16LE(2, 22);
+  pcm.writeUInt16LE(channels, 22);
   pcm.writeUInt32LE(sampleRate, 24);
-  pcm.writeUInt32LE(sampleRate * 4, 28);
-  pcm.writeUInt16LE(4, 32);
+  pcm.writeUInt32LE(sampleRate * bytesPerFrame, 28);
+  pcm.writeUInt16LE(bytesPerFrame, 32);
   pcm.writeUInt16LE(16, 34);
   pcm.write('data', 36);
   pcm.writeUInt32LE(pcm.length - 44, 40);
@@ -410,6 +411,61 @@ test('Simple recording preserves stream audio bitrate and the selected streaming
   const opus = await createRecordingFile(t, directory, 'mkv');
   t.is(opus.streams.find(stream => stream.codec_type === 'audio').codec_name, 'opus');
 });
+
+for (const [layout, channels, codec] of [
+  ['5.1', 6, 'aac'],
+  ['7.1', 8, 'opus'],
+] as const) {
+  test(`Simple recording scales ${codec} audio bitrate for ${layout} surround`, async t => {
+    requireFfprobe();
+    const client = await getApiClient();
+    client
+      .getResource<SettingsService>('SettingsService')
+      .setSettingValue('Audio', 'ChannelSetup', layout);
+    await restartApp(t);
+    const { settings, directory } = await prepareRecording(t, 'Simple', channels);
+    settings.setSettingValue('Output', 'RecRB', true);
+    saveOutputSettings(settings, {
+      RecQuality: 'HQ',
+      RecFormat: 'mkv',
+      RecAEncoder: 'ffmpeg_' + codec,
+    });
+    const recording = await createRecordingFile(t, directory, 'mkv');
+    t.is(recording.encoders.recordingAudioBitrate, channels * 96);
+
+    await startReplayBuffer();
+    try {
+      await sleep(6000);
+      await saveReplayBuffer();
+    } finally {
+      await stopReplayBuffer();
+    }
+    const files = (await readdir(directory)).filter(name => name.endsWith('.mkv'));
+    t.is(files.length, 2, 'Expected a recording and a saved replay');
+    for (const name of files) {
+      const { streams, packets } = probe(path.join(directory, name), [
+        '-select_streams',
+        'a:0',
+        '-show_entries',
+        'stream=codec_name,channels,channel_layout:packet=size,pts_time',
+      ]);
+      const [audio] = streams;
+      t.is(audio.codec_name, codec, name);
+      t.is(audio.channels, channels, name);
+      t.is(audio.channel_layout, layout, name);
+      t.true(packets.length > 1, `${name}: expected multiple audio packets`);
+      const seconds = Number(packets[packets.length - 1].pts_time) - Number(packets[0].pts_time);
+      const bytes = packets
+        .slice(0, -1)
+        .reduce((sum: number, packet: { size: string }) => sum + Number(packet.size), 0);
+      const kbps = (bytes * 8) / seconds / 1000;
+      t.true(
+        Math.abs(kbps - channels * 96) < channels * 96 * 0.2,
+        `${name}: encoded ${codec} audio at ${kbps} kbps`,
+      );
+    }
+  });
+}
 
 test('Advanced recording and replay preserve shared streaming encoder settings', async t => {
   requireFfprobe();

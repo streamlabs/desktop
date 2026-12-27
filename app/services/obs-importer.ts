@@ -8,7 +8,7 @@ import { WidgetsService } from 'services/widgets';
 import { TSourceType } from 'services/sources/sources-api';
 import { SourceFiltersService, TSourceFilterType } from 'services/source-filters';
 import { TransitionsService, ETransitionType } from 'services/transitions';
-import { AudioService } from 'services/audio';
+import { AudioService, restoreMonitoringType } from 'services/audio';
 import { Inject } from 'services/core/injector';
 import { SceneCollectionsService } from 'services/scene-collections';
 import * as obs from '../../obs-api';
@@ -78,11 +78,23 @@ interface IOBSConfigSource {
   volume: number;
   filters: IOBSConfigFilter[];
   mixers: number;
-  monitoring_type: number;
+  monitoring_type?: obs.EMonitoringType;
+  monitoring_enabled?: boolean;
   sync: number;
   flags: number;
   deinterlace_mode: number;
   deinterlace_field_order: number;
+}
+
+function importedMonitoringType(source: IOBSConfigSource, defaultType: obs.EMonitoringType) {
+  if (source.monitoring_type != null) {
+    return restoreMonitoringType(source.monitoring_type, source.monitoring_enabled);
+  }
+  if (source.monitoring_enabled == null) return defaultType;
+  if (source.monitoring_enabled === (defaultType !== obs.EMonitoringType.None)) return defaultType;
+  return source.monitoring_enabled
+    ? obs.EMonitoringType.MonitoringAndOutput
+    : obs.EMonitoringType.None;
 }
 
 interface IOBSConfigTransition {
@@ -295,7 +307,7 @@ export class ObsImporterService extends StatefulService<{ progress: number; tota
               this.audioService.views.getSource(source.sourceId).setMul(sourceJSON.volume);
               this.audioService.views.getSource(source.sourceId).setSettings({
                 audioMixers: defaultTo(sourceJSON.mixers, 255),
-                monitoringType: defaultTo(sourceJSON.monitoring_type, defaultMonitoring),
+                monitoringType: importedMonitoringType(sourceJSON, defaultMonitoring),
                 syncOffset: defaultTo(sourceJSON.sync / 1000000, 0),
                 forceMono: !!(sourceJSON.flags & obs.ESourceFlags.ForceMono),
               });
@@ -566,7 +578,7 @@ export class ObsImporterService extends StatefulService<{ progress: number; tota
         audioSource.setMul(obsAudioSource.volume);
         audioSource.setSettings({
           audioMixers: obsAudioSource.mixers,
-          monitoringType: obsAudioSource.monitoring_type,
+          monitoringType: importedMonitoringType(obsAudioSource, audioSource.monitoringType),
           syncOffset: obsAudioSource.sync / 1000000,
           forceMono: !!(obsAudioSource.flags & obs.ESourceFlags.ForceMono),
         });
