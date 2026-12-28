@@ -198,6 +198,38 @@ test('OBS game capture has a separate policy limited to the known files', async 
   await assert.rejects(verifyFiles(directory, dep), /Unpinned/);
 });
 
+test('packaging can omit archive pins but must preserve its verified set through signing', async t => {
+  const { out, directory, file, dep } = fixture(t);
+  dep.win64Signed.files['tests/fixture.exe'] = hash(bytes);
+  const omitted = path.join(directory, 'tests', 'fixture.exe');
+  fs.mkdirSync(path.dirname(omitted));
+  await assert.rejects(verifyFiles(directory, dep), /Missing signed binaries.*fixture\.exe/);
+  await assert.rejects(verifyPackagedDependencies(out, [dep]), /Missing afterPack/);
+
+  t.mock.method(cp, 'execFileSync', command => assert.equal(command, 'powershell.exe'));
+  await prepareSignedDependencies(out, [dep]);
+  assert.deepEqual(await verifyPackagedDependencies(out, [dep]), [file]);
+  assert.equal(isVerifiedDependency(omitted), false);
+
+  const extra = path.join(directory, 'extra.dll');
+  fs.writeFileSync(extra, bytes);
+  await assert.rejects(verifyPackagedDependencies(out, [dep]), /Unpinned Windows binary/);
+  fs.unlinkSync(extra);
+
+  fs.writeFileSync(omitted, bytes);
+  await assert.rejects(verifyPackagedDependencies(out, [dep]), /Added after signing.*fixture\.exe/);
+  fs.unlinkSync(omitted);
+
+  fs.writeFileSync(file, 'not a PE');
+  await assert.rejects(verifyPackagedDependencies(out, [dep]), /Expected a Windows binary/);
+  fs.unlinkSync(file);
+  await assert.rejects(verifyPackagedDependencies(out, [dep]), /Missing after signing.*sample\.node/);
+
+  fs.rmSync(directory, { recursive: true });
+  await prepareSignedDependencies(out, [dep]);
+  assert.deepEqual(await verifyPackagedDependencies(out, [dep]), []);
+});
+
 test('only verified paths bypass Desktop signing and final verification detects changes', async t => {
   const { out, modules, file, dep } = fixture(t);
   const { root } = require('./repositories.json');

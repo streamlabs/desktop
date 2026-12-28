@@ -27,27 +27,52 @@ function verifyPublisher(modules, files) {
 
 // afterPack runs before electron-builder walks app.asar.unpacked. Register only
 // the absolute files we actually verified, never a suffix or package substring.
-const verified = new Set();
+const verifiedByOutput = new Map();
 
-async function verifyPackagedDependencies(appOutDir, dependencies = root) {
+async function readPackagedDependencies(appOutDir, dependencies) {
   const modules = path.resolve(appOutDir, 'resources', 'app.asar.unpacked', 'node_modules');
   const files = [];
   for (const dependency of dependencies) {
     if (!signedPin(dependency)) continue;
-    files.push(...(await verifyFiles(path.join(modules, dependency.name), dependency)));
+    const directory = path.join(modules, dependency.name);
+    files.push(...(await verifyFiles(directory, dependency, { allowMissing: true })));
   }
   if (files.length) verifyPublisher(modules, files);
   return files;
 }
 
-async function prepareSignedDependencies(appOutDir) {
-  verified.clear();
-  const files = await verifyPackagedDependencies(appOutDir);
-  for (const file of files) verified.add(file);
+async function prepareSignedDependencies(appOutDir, dependencies = root) {
+  const output = path.resolve(appOutDir);
+  verifiedByOutput.delete(output);
+  const files = await readPackagedDependencies(output, dependencies);
+  verifiedByOutput.set(output, new Set(files));
+}
+
+async function verifyPackagedDependencies(appOutDir, dependencies = root) {
+  const output = path.resolve(appOutDir);
+  const expected = verifiedByOutput.get(output);
+  if (!expected) throw new Error('Missing afterPack signed dependency verification for ' + output);
+
+  const files = await readPackagedDependencies(output, dependencies);
+  const final = new Set(files);
+  const missing = [...expected].filter(file => !final.has(file));
+  const added = [...final].filter(file => !expected.has(file));
+  if (missing.length || added.length) {
+    const detail = [
+      ...missing.map(file => 'Missing after signing: ' + file),
+      ...added.map(file => 'Added after signing: ' + file),
+    ];
+    throw new Error(detail.join('\n'));
+  }
+  return files;
 }
 
 function isVerifiedDependency(file) {
-  return verified.has(path.resolve(file));
+  const absolute = path.resolve(file);
+  for (const verified of verifiedByOutput.values()) {
+    if (verified.has(absolute)) return true;
+  }
+  return false;
 }
 
 module.exports = { prepareSignedDependencies, isVerifiedDependency, verifyPackagedDependencies };

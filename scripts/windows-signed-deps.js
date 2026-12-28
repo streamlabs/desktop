@@ -77,7 +77,7 @@ async function retryFileOperation(operation, codes = ['EBUSY', 'EPERM', 'EACCES'
 // Only these six files have their own OBS publisher policy in verify_game_signatures.js.
 const gameCapture = /^data\/obs-plugins\/win-capture\/(?:get-graphics-offsets(?:32|64)\.exe|graphics-hook(?:32|64)\.dll|inject-helper(?:32|64)\.exe)$/;
 
-async function verifyFiles(directory, dependency) {
+async function verifyFiles(directory, dependency, { allowMissing = false } = {}) {
   const pin = signedPin(dependency);
   const missing = new Set(Object.keys(pin.files));
   const files = [];
@@ -99,9 +99,18 @@ async function verifyFiles(directory, dependency) {
     }
   }
 
-  if (fs.lstatSync(directory).isSymbolicLink()) throw new Error('Unexpected link ' + directory);
+  const stat = fs.lstatSync(directory, { throwIfNoEntry: !allowMissing });
+  if (!stat) return files;
+  if (stat.isSymbolicLink()) throw new Error('Unexpected link ' + directory);
   await visit(directory);
-  if (missing.size) {
+  if (allowMissing) {
+    for (const relative of missing) {
+      const file = path.join(directory, relative);
+      if (fs.lstatSync(file, { throwIfNoEntry: false })) {
+        throw new Error('Expected a Windows binary at ' + file);
+      }
+    }
+  } else if (missing.size) {
     throw new Error('Missing signed binaries in ' + directory + ': ' + [...missing].join(', '));
   }
   return files;

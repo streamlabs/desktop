@@ -20,14 +20,15 @@ Use the producer's immutable archive basename under the entry's existing `url`. 
 the version in the archive's package.json. Keep the package directory at the archive root.
 Record 64 hexadecimal digits per digest, taken from the verified, published release. Use
 package-relative paths with forward slashes, matching the exact case in the archive. Include
-every Windows PE ending in `.exe`, `.dll`, or `.node` that ships unpacked. The six OBS Project
+every Windows PE ending in `.exe`, `.dll`, or `.node` in the archive. The six OBS Project
 game-capture files retain their separate [publisher policy](./ci/verify_game_signatures.js)
 and must stay out of this inventory.
 
 On Windows, postinstall verifies cached native files and refreshes a mismatch only from the
 pinned archive. It verifies the archive before extraction and checks the staged tree before
-replacing the current package. Signed Desktop packaging verifies the final unpacked files
-and their embedded signatures before and after the signing batch. The expected publisher is
+replacing the current package. Packaging allows Electron Builder to omit pinned files when it
+creates the unpacked tree. It verifies the hashes and embedded signatures of the files present
+at `afterPack` and requires the same set through `afterSign`. The expected publisher is
 Logitech Inc. Only two pinned files in `obs-studio-node` may also retain an embedded Microsoft
 Corporation signature, `obs-plugins/64bit/d3dcompiler_47.dll` and `obs-plugins/64bit/dxil.dll`.
 A failed check stops the build. To roll back, restore the previous reviewed dependency entry.
