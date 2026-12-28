@@ -40,6 +40,26 @@ function fixture(t) {
   return { out, modules, directory, file, dep: dependency() };
 }
 
+function archiveFixture(t) {
+  const setup = fixture(t);
+  const { out, modules, dep } = setup;
+  const archive = path.join(out, 'fixture.tar.gz');
+  cp.execFileSync('tar', ['-czf', path.basename(archive), '-C', modules, dep.name], {
+    cwd: out,
+    stdio: 'inherit',
+  });
+  dep.win64Signed.sha256 = hash(fs.readFileSync(archive));
+  const download = (url, dest) => {
+    assert.equal(url, dep.url + 'sample-1.2.3%2Bmetadata-win64-signed.tar.gz');
+    fs.copyFileSync(archive, dest);
+  };
+  return { ...setup, download };
+}
+
+function fileError(code) {
+  return Object.assign(new Error(code), { code });
+}
+
 test('only absence selects legacy behavior and bad metadata cannot escape the package', () => {
   assert.equal(signedPin({ win64: true }), null);
   const dep = dependency();
@@ -53,20 +73,23 @@ test('only absence selects legacy behavior and bad metadata cannot escape the pa
 });
 
 test('check cache contents, stage before replacement and retain old files on either hash failure', async t => {
-  const { out, modules, file, dep } = fixture(t);
-  const archive = path.join(out, 'fixture.tar.gz');
-  cp.execFileSync('tar', ['-czf', archive, '-C', modules, dep.name], { stdio: 'inherit' });
-  const download = (url, dest) => {
-    assert.equal(url, dep.url + 'sample-1.2.3%2Bmetadata-win64-signed.tar.gz');
-    fs.copyFileSync(archive, dest);
-  };
+  const { modules, file, dep, download } = archiveFixture(t);
+  const archiveDigest = dep.win64Signed.sha256;
+  const execFileSync = cp.execFileSync;
+  t.mock.method(cp, 'execFileSync', (command, args, options) => {
+    assert.equal(command, 'tar');
+    assert.deepEqual(args, ['-xzf', dep.win64Signed.archive, '-C', 'stage']);
+    assert.equal(path.dirname(options.cwd), modules);
+    return execFileSync(command, args, options);
+  });
   await installSignedDependency(modules, dep, () => assert.fail('valid cache should be reused'));
 
   fs.writeFileSync(file, 'MZ stale');
+  dep.win64Signed.sha256 = '0'.repeat(64);
   await assert.rejects(installSignedDependency(modules, dep, download), /SHA-256 mismatch.*tar.gz/);
   assert.equal(fs.readFileSync(file, 'utf8'), 'MZ stale');
 
-  dep.win64Signed.sha256 = hash(fs.readFileSync(archive));
+  dep.win64Signed.sha256 = archiveDigest;
   dep.win64Signed.files['nested/sample.node'] = hash('MZ different');
   await assert.rejects(installSignedDependency(modules, dep, download), /SHA-256 mismatch.*node/);
   assert.equal(fs.readFileSync(file, 'utf8'), 'MZ stale');
@@ -75,6 +98,82 @@ test('check cache contents, stage before replacement and retain old files on eit
   await installSignedDependency(modules, dep, download);
   assert.equal(fs.readFileSync(file, 'utf8'), bytes);
   assert.deepEqual(fs.readdirSync(modules), [dep.name]);
+});
+
+test('retry transient locks while swapping dependencies and removing staging files', async t => {
+  const { modules, file, dep, download } = archiveFixture(t);
+  fs.writeFileSync(file, 'MZ stale');
+  const { rename, rm } = fs.promises;
+  let renameAttempts = 0;
+  let rmAttempts = 0;
+  t.mock.method(fs.promises, 'rename', async (source, destination) => {
+    renameAttempts++;
+    if (renameAttempts === 1) throw fileError('EPERM');
+    if (renameAttempts === 3) throw fileError('EBUSY');
+    return rename(source, destination);
+  });
+  t.mock.method(fs.promises, 'rm', async (directory, options) => {
+    assert.ok(options.maxRetries > 0);
+    if (++rmAttempts === 1) throw fileError('EACCES');
+    return rm(directory, options);
+  });
+
+  await installSignedDependency(modules, dep, download);
+  assert.equal(renameAttempts, 4);
+  assert.equal(rmAttempts, 2);
+  assert.equal(fs.readFileSync(file, 'utf8'), bytes);
+  assert.deepEqual(fs.readdirSync(modules), [dep.name]);
+});
+
+test('restore the previous install after a failed swap and retry a locked rollback', async t => {
+  const { modules, file, dep, download, directory } = archiveFixture(t);
+  fs.writeFileSync(file, 'MZ stale');
+  const { rename } = fs.promises;
+  let rollbackAttempts = 0;
+  t.mock.method(fs.promises, 'rename', async (source, destination) => {
+    if (destination === directory) {
+      if (path.basename(source) !== 'previous') throw fileError('EIO');
+      if (++rollbackAttempts === 1) throw fileError('EACCES');
+    }
+    return rename(source, destination);
+  });
+
+  await assert.rejects(installSignedDependency(modules, dep, download), { code: 'EIO' });
+  assert.equal(rollbackAttempts, 2);
+  assert.equal(fs.readFileSync(file, 'utf8'), 'MZ stale');
+  assert.deepEqual(fs.readdirSync(modules), [dep.name]);
+});
+
+test('leave a recoverable backup if the swap and rollback both fail', async t => {
+  const { modules, file, dep, download, directory } = archiveFixture(t);
+  fs.writeFileSync(file, 'MZ stale');
+  const { rename } = fs.promises;
+  t.mock.method(fs.promises, 'rename', async (source, destination) => {
+    if (destination === directory) throw fileError('EIO');
+    return rename(source, destination);
+  });
+
+  await assert.rejects(installSignedDependency(modules, dep, download), error => {
+    assert.match(error.message, /The previous install is at /);
+    assert.equal(error.errors.length, 2);
+    return true;
+  });
+  const [work] = fs.readdirSync(modules);
+  const backup = path.join(modules, work, 'previous', path.relative(directory, file));
+  assert.equal(fs.readFileSync(backup, 'utf8'), 'MZ stale');
+});
+
+test('warn instead of failing when an installed dependency leaves staging files', async t => {
+  const { modules, file, dep, download } = archiveFixture(t);
+  fs.writeFileSync(file, 'MZ stale');
+  t.mock.method(fs.promises, 'rm', async () => {
+    throw fileError('EIO');
+  });
+  const warn = t.mock.method(console, 'warn', () => {});
+
+  await installSignedDependency(modules, dep, download);
+  assert.equal(fs.readFileSync(file, 'utf8'), bytes);
+  assert.match(warn.mock.calls.at(-1).arguments[0], /Could not clean up .*EIO/);
 });
 
 test('check the complete Windows inventory, ignoring non-PE addons', async t => {

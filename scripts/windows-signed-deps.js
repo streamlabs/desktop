@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { setTimeout: delay } = require('timers/promises');
 
 const isDigest = value => typeof value === 'string' && /^[a-f0-9]{64}$/i.test(value);
 const binary = /\.(?:node|dll|exe)$/i;
@@ -56,6 +57,20 @@ async function checkHash(file, expected) {
   for await (const chunk of fs.createReadStream(file)) hash.update(chunk);
   if (hash.digest('hex') !== expected.toLowerCase()) {
     throw new Error('SHA-256 mismatch for ' + file);
+  }
+}
+
+const maxRetries = 5;
+const retryDelay = 50;
+
+async function retryFileOperation(operation, codes = ['EBUSY', 'EPERM', 'EACCES']) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (attempt === maxRetries || !codes.includes(error.code)) throw error;
+      await delay((attempt + 1) * retryDelay);
+    }
   }
 }
 
@@ -117,27 +132,58 @@ async function installSignedDependency(modules, dependency, download) {
   const stage = path.join(work, 'stage');
   const archive = path.join(work, pin.archive);
   let keepBackup = false;
+  let installError;
   try {
     await download(dependency.url + encodeURIComponent(pin.archive), archive);
     await checkHash(archive, pin.sha256);
     fs.mkdirSync(stage);
-    cp.execFileSync('tar', ['-xzf', archive, '-C', stage], { stdio: 'inherit' });
+    cp.execFileSync('tar', ['-xzf', pin.archive, '-C', 'stage'], { cwd: work, stdio: 'inherit' });
     const next = path.join(stage, dependency.name);
     await verifyInstall(next);
 
-    if (fs.existsSync(current)) fs.renameSync(current, previous);
+    if (fs.existsSync(current)) {
+      await retryFileOperation(() => fs.promises.rename(current, previous));
+      keepBackup = true;
+    }
     try {
-      fs.renameSync(next, current);
+      await retryFileOperation(() => fs.promises.rename(next, current));
+      keepBackup = false;
     } catch (error) {
-      if (fs.existsSync(previous)) {
-        keepBackup = true;
-        fs.renameSync(previous, current);
-        keepBackup = false;
+      if (keepBackup) {
+        try {
+          await retryFileOperation(() => fs.promises.rename(previous, current));
+          keepBackup = false;
+        } catch (rollbackError) {
+          throw new AggregateError(
+            [error, rollbackError],
+            `Could not replace or restore ${current}. The previous install is at ${previous}.`,
+          );
+        }
       }
       throw error;
     }
+  } catch (error) {
+    installError = error;
+    throw error;
   } finally {
-    if (!keepBackup) fs.rmSync(work, { recursive: true, force: true });
+    if (!keepBackup) {
+      try {
+        // Recursive rm already retries EBUSY and EPERM, but does not retry EACCES.
+        await retryFileOperation(
+          () => fs.promises.rm(work, { recursive: true, force: true, maxRetries, retryDelay }),
+          ['EACCES'],
+        );
+      } catch (cleanupError) {
+        const message = `Could not clean up ${work}: ${cleanupError.message}`;
+        if (installError) {
+          throw new AggregateError(
+            [installError, cleanupError],
+            `${installError.message}\n${message}`,
+          );
+        }
+        console.warn(message);
+      }
+    }
   }
 }
 

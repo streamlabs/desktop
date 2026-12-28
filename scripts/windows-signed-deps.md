@@ -32,5 +32,9 @@ Logitech Inc. Only two pinned files in `obs-studio-node` may also retain an embe
 Corporation signature, `obs-plugins/64bit/d3dcompiler_47.dll` and `obs-plugins/64bit/dxil.dll`.
 A failed check stops the build. To roll back, restore the previous reviewed dependency entry.
 
+The installer retries temporary Windows file locks during replacement and cleanup. If a
+failed replacement cannot restore the previous package, the error identifies its backup
+directory. After a successful replacement, a cleanup failure reports a warning.
+
 Run `node scripts/windows-signed-deps.test.js` with Node 24 and tar for local fixture checks.
 Before enabling a pin, compare the packaged file hashes across two signed Windows builds.
