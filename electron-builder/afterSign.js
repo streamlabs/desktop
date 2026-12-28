@@ -8,6 +8,7 @@ const os = require('os');
 // Developer Command Prompt — not in the environment electron-builder hands to hooks.
 // The package bundles its own signtool.exe and resolves it by path.
 const signtool = require('signtool');
+const { verifyPackagedDependencies } = require('./windows-signed-deps');
 
 async function notarizeMac(context) {
   if (process.env.SLOBS_NO_NOTARIZE) return;
@@ -47,7 +48,7 @@ function signtoolReason(err) {
   return lines.find(line => line.startsWith('SignTool Error:')) || lines.pop() || err.message;
 }
 
-async function afterPackWin() {
+async function afterPackWin(context) {
   if (process.env.SLOBS_NO_SIGN) return;
 
   const signingPath = path.join(os.tmpdir(), 'sldesktopsigning');
@@ -98,6 +99,9 @@ async function afterPackWin() {
 
   console.log(`Verified signatures on ${files.length} files.`);
 
+  // Producer-signed files never enter the batch. Verify their final bytes too.
+  await verifyPackagedDependencies(context.appOutDir);
+
   fs.unlinkSync(signingPath);
 }
 
@@ -107,6 +111,6 @@ exports.default = async function afterSign(context) {
   }
 
   if (process.platform === 'win32') {
-    await afterPackWin();
+    await afterPackWin(context);
   }
 };

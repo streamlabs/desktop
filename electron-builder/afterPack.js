@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const virtualCameraPacker = require('./build-mac-virtualcam');
+const { prepareSignedDependencies } = require('./windows-signed-deps');
 
 function getMacBinaryArch(path) {
   const output = cp.execFileSync('file', ['-b', path], { encoding: 'utf8' }).toLowerCase();
@@ -122,8 +123,10 @@ async function afterPackMac(context) {
   virtualCameraPacker.signApps(context);
 }
 
-function afterPackWin() {
+async function afterPackWin(context) {
   if (process.env.SLOBS_NO_SIGN) return;
+
+  await prepareSignedDependencies(context.appOutDir);
 
   // Ensure an empty signing manifest file
   const signingPath = path.join(os.tmpdir(), 'sldesktopsigning');
@@ -136,6 +139,6 @@ exports.default = async function(context) {
   }
 
   if (process.platform === 'win32') {
-    afterPackWin();
+    await afterPackWin(context);
   }
 };
