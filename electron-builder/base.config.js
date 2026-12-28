@@ -3,16 +3,8 @@ const path = require('path');
 const os = require('os');
 const cp = require('child_process');
 
-// True if the file starts with the PE/DOS "MZ" signature.
-function isWindowsBinary(filePath) {
-  const header = Buffer.alloc(2);
-  const fd = fs.openSync(filePath, 'r');
-  try {
-    return fs.readSync(fd, header, 0, 2, 0) === 2 && header.toString('latin1') === 'MZ';
-  } finally {
-    fs.closeSync(fd);
-  }
-}
+const { isWindowsBinary } = require('../scripts/windows-signed-deps');
+const { isVerifiedDependency } = require('./windows-signed-deps');
 
 const base = {
   appId: 'com.streamlabs.slobs',
@@ -106,7 +98,7 @@ const base = {
     // removed in electron-builder 26.
     //
     // `.node` native addons are PE DLLs too, and nothing else signs them: the
-    // prebuilt tarballs ship unsigned, and electron-builder never signed them
+    // legacy tarballs ship unsigned, and electron-builder never signed them
     // under `signDlls` either. Windows Smart App Control blocks an unsigned
     // binary unless it already has cloud reputation, so every release that
     // shipped a freshly built addon could fail to load it on those machines
@@ -121,6 +113,7 @@ const base = {
       signingHashAlgorithms: ['sha256'],
       async sign(config) {
         if (process.env.SLOBS_NO_SIGN) return;
+        if (isVerifiedDependency(config.path)) return;
 
         if (
           config.path.indexOf('node_modules\\obs-studio-node\\data\\obs-plugins\\win-capture') !== -1

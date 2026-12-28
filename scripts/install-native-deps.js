@@ -3,6 +3,7 @@ const colors = require('colors/safe');
 const fs = require('fs');
 const path = require('path');
 const stream = require('stream');
+const { installSignedDependency, signedPin } = require('./windows-signed-deps');
 
 const node_modules = path.join(process.cwd(), 'node_modules');
 
@@ -99,6 +100,9 @@ async function runScript() {
     const promises = dependecies
       .filter(dependency => dependency[os])
       .map(async dependency => {
+        if (os === 'win64' && signedPin(dependency)) {
+          return installSignedDependency(node_modules, dependency, downloadFile);
+        }
         const file = path.join(process.cwd(), dependency['name'], 'package.json');
         const jsonData = fs.readFileSync(file);
         const root = JSON.parse(jsonData.toString());
